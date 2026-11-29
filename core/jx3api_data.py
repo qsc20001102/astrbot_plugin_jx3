@@ -13,8 +13,17 @@ from astrbot.api import logger
 from astrbot.api import AstrBotConfig
 import astrbot.api.message_components as Comp
 
+from .api_catalog import api_level
 from .request import APIClient, APIErrorResponse
 from .sqlite import AsyncSQLiteDB
+from .token_pool import (
+    SLOT_LV1,
+    SLOT_LV2,
+    TokenPool,
+    is_invalid_token_error,
+    nonnegative_int,
+    token_error_reason,
+)
 from .fun_basic import (
     load_template,
     gold_to_parts,
@@ -237,20 +246,16 @@ class JX3APIService:
         self._sql_db = sqlite
         self._cache = cache
         self._server_search_misses: dict[str, float] = {}
-        self._token_stats_cache: tuple[float, Dict[str, Any]] | None = None
-        self._token_stats_lock = asyncio.Lock()
-        # 获取配置中的 Token
-        self.token = self._config.get("jx3api_token", "")
-        if  self.token == "":
-            logger.warning("获取配置token失败，请正确填写token,否则部分功能无法正常使用")
-        else:
-            logger.debug(f"获取配置token成功。")
+        self._token_stats_cache: dict[str, tuple[float, Dict[str, Any]]] = {}
+        self._token_stats_locks: dict[str, asyncio.Lock] = {}
+        # 按接口等级选择 LV1 / LV2 令牌，并在失效时自动回退。
+        self._tokens = TokenPool(self._config)
         # 获取配置中的 ticket
         self.ticket = self._config.get("jx3api_ticket", "")
-        if  self.ticket == "":
+        if self.ticket == "":
             logger.warning("获取配置ticket失败，请正确填写ticket,否则部分功能无法正常使用")
         else:
-            logger.debug(f"获取配置ticket成功。")
+            logger.debug("获取配置ticket成功。")
 
 
     async def close(self):
@@ -299,7 +304,7 @@ class JX3APIService:
 
         data, _ = await self._cached_request(
             "/server/search",
-            {"server": keyword, "token": self.token},
+            {"server": keyword},
         )
         if isinstance(data, dict):
             server = str(data.get("server") or "").strip()
@@ -317,70 +322,107 @@ class JX3APIService:
             self._server_search_misses[cache_key] = now + 300
         return None
 
-    async def token_stats(self) -> Optional[Dict[str, Any]]:
-        """读取令牌统计；短时内存复用，避免 WebUI 保存配置时重复请求。"""
-        if not str(self.token or "").strip():
-            return None
-        now = time.monotonic()
-        if self._token_stats_cache and self._token_stats_cache[0] > now:
-            return dict(self._token_stats_cache[1])
+    async def token_stats(self) -> Dict[str, Dict[str, Any]]:
+        """读取 LV1、LV2 两个令牌档位的统计与有效状态。
 
-        async with self._token_stats_lock:
-            now = time.monotonic()
-            if self._token_stats_cache and self._token_stats_cache[0] > now:
-                return dict(self._token_stats_cache[1])
-            result = await self._fetch_token_stats()
-            if result is not None:
-                self._token_stats_cache = (now + 30, dict(result))
+        Returns:
+            以 ``lv1``、``lv2`` 为键的统计字典；未配置的档位只包含
+            ``{"configured": False}``。结果短时内存复用，避免 WebUI
+            刷新与保存配置时重复请求。
+        """
+        lv1, lv2 = await asyncio.gather(
+            self._token_slot_stats(SLOT_LV1),
+            self._token_slot_stats(SLOT_LV2),
+        )
+        return {SLOT_LV1: lv1, SLOT_LV2: lv2}
+
+    async def validate_tokens(self) -> Dict[str, Dict[str, Any]]:
+        """启动时校验两个令牌，并按约定输出失效警告。"""
+        return await self.token_stats()
+
+    @staticmethod
+    def _token_cache_key(token: str) -> str:
+        """令牌统计缓存的键；避免在内存索引中直接保存明文令牌。"""
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    async def _token_slot_stats(self, name: str) -> Dict[str, Any]:
+        """读取并应用单个令牌档位的统计状态。"""
+        slot = self._tokens.slot(name)
+        if not slot.configured:
+            return {"configured": False}
+
+        key = self._token_cache_key(slot.token)
+        now = time.monotonic()
+        cached = self._token_stats_cache.get(key)
+        if cached and cached[0] > now:
+            result = dict(cached[1])
+            self._tokens.apply_stats(name, result)
             return result
 
-    async def _fetch_token_stats(self) -> Optional[Dict[str, Any]]:
-        """查询当前配置 JX3API Token 的等级、用量及有效状态。"""
-        if not str(self.token or "").strip():
-            return None
+        lock = self._token_stats_locks.setdefault(key, asyncio.Lock())
+        async with lock:
+            now = time.monotonic()
+            cached = self._token_stats_cache.get(key)
+            if cached and cached[0] > now:
+                result = dict(cached[1])
+            else:
+                result = await self._fetch_token_stats(slot.token)
+                if result.get("valid") is not None:
+                    self._token_stats_cache[key] = (now + 30, dict(result))
+                # 插件运行期间令牌不会频繁变化，顺手清理过期项。
+                cutoff = time.monotonic()
+                self._token_stats_cache = {
+                    token_key: item
+                    for token_key, item in self._token_stats_cache.items()
+                    if item[0] > cutoff
+                }
 
-        async def requester():
-            return await self._api.post(
+        self._tokens.apply_stats(name, result)
+        return dict(result)
+
+    async def _fetch_token_stats(self, token: str) -> Dict[str, Any]:
+        """查询指定 JX3API 令牌的等级、用量及有效状态。"""
+        result: Dict[str, Any] = {
+            "configured": True,
+            "level": None,
+            "used": None,
+            "remaining": None,
+            "valid": None,
+            "reason": "",
+        }
+        if not token:
+            return {"configured": False}
+
+        try:
+            data = await self._api.post(
                 f"{JX3API_BASE_URL}/token/stats",
-                data={"token": self.token},
+                data={"token": token},
                 out_key="data",
                 success_codes=(200, "200"),
                 return_error=True,
             )
-
-        try:
-            data = await requester()
         except Exception as exc:
-            logger.warning(f"查询 JX3API Token 统计失败: {exc}")
-            return None
+            logger.warning(f"查询 JX3API 令牌统计失败: {type(exc).__name__}")
+            result["reason"] = "网络请求失败"
+            return result
 
         if isinstance(data, APIErrorResponse):
-            logger.warning(
-                f"JX3API Token 统计返回错误: "
-                f"code={data.code}, msg={data.message or '未知错误'}"
-            )
-            return None
+            logger.debug(f"JX3API 令牌统计返回错误: code={data.code}")
+            result["valid"] = False
+            result["reason"] = data.message or "令牌校验未通过"
+            return result
         if not isinstance(data, dict):
-            return None
+            result["reason"] = "接口未返回统计数据"
+            return result
 
-        payload = data
-
-        def nonnegative_int(value: Any) -> Optional[int]:
-            if isinstance(value, bool):
-                return None
-            try:
-                number = int(value)
-            except (TypeError, ValueError):
-                return None
-            return number if number >= 0 else None
-
-        valid = payload.get("valid")
-        return {
-            "level": nonnegative_int(payload.get("level")),
-            "used": nonnegative_int(payload.get("used")),
-            "remaining": nonnegative_int(payload.get("remaining")),
-            "valid": valid if isinstance(valid, bool) else None,
-        }
+        valid = data.get("valid")
+        result.update(
+            level=nonnegative_int(data.get("level")),
+            used=nonnegative_int(data.get("used")),
+            remaining=nonnegative_int(data.get("remaining")),
+            valid=valid if isinstance(valid, bool) else None,
+        )
+        return result
 
 
     def _init_return_data(self) -> Dict[str, Any]:
@@ -449,11 +491,86 @@ class JX3APIService:
         force_refresh: bool = False,
         method: str = "GET",
         headers: Optional[Dict[str, str]] = None,
+        token_in_header: bool = False,
     ) -> tuple[Any, dict[str, Any]]:
-        request_params = params or {}
+        """按接口等级选择令牌并请求接口。
+
+        Args:
+            api_path: JX3API 接口路径，用于查询所需令牌等级。
+            params: 业务参数；调用方无需传 ``token``。
+            out: 响应中需要提取的字段。
+            force_refresh: 是否忽略接口缓存。
+            method: HTTP 方法。
+            headers: 额外请求头。
+            token_in_header: 为 ``True`` 时把令牌放入请求头而不是查询参数。
+
+        Returns:
+            接口数据与缓存元数据。LV1 令牌失效时会自动改用 LV2 令牌重试。
+        """
+        level = api_level(api_path)
+        # LV0 为免费接口，官方文档不要求令牌；TokenPool 对 LV0 返回空值。
+        token = self._tokens.token_for(level)
+        data, metadata = await self._perform_cached_request(
+            api_path,
+            params,
+            out,
+            force_refresh,
+            method,
+            headers,
+            token,
+            token_in_header,
+        )
+
+        if token and isinstance(data, APIErrorResponse) and is_invalid_token_error(data):
+            self._tokens.mark_token_invalid(token, token_error_reason(data))
+            fallback = self._tokens.fallback_token(level, token)
+            if fallback:
+                logger.info(
+                    f"{api_path} 的 LV1 令牌不可用，改用 LV2 令牌重试"
+                )
+                return await self._perform_cached_request(
+                    api_path,
+                    params,
+                    out,
+                    force_refresh,
+                    method,
+                    headers,
+                    fallback,
+                    token_in_header,
+                )
+        return data, metadata
+
+    async def _perform_cached_request(
+        self,
+        api_path: str,
+        params: Optional[Dict[str, Any]],
+        out: Optional[str],
+        force_refresh: bool,
+        method: str,
+        headers: Optional[Dict[str, str]],
+        token: str,
+        token_in_header: bool,
+    ) -> tuple[Any, dict[str, Any]]:
+        """注入令牌后执行一次带缓存的接口请求。"""
+        request_params = {
+            key: value
+            for key, value in (params or {}).items()
+            if str(key).lower() != "token"
+        }
+        request_headers = {
+            key: value
+            for key, value in (headers or {}).items()
+            if str(key).lower() != "token"
+        }
+        if token:
+            if token_in_header:
+                request_headers["token"] = token
+            else:
+                request_params["token"] = token
+
         if not self._cache:
             return await self._base_request(
-                api_path, request_params, out, method, headers
+                api_path, request_params, out, method, request_headers
             ), {
                 "endpoint": api_path,
                 "hit": False,
@@ -469,7 +586,7 @@ class JX3APIService:
         ]
         credential_values.extend(
             str(value)
-            for key, value in (headers or {}).items()
+            for key, value in request_headers.items()
             if str(key).lower() in {"token", "ticket"} and value
         )
         if credential_values:
@@ -482,7 +599,7 @@ class JX3APIService:
                 api_path,
                 cache_params,
                 lambda: self._base_request(
-                    api_path, request_params, out, method, headers
+                    api_path, request_params, out, method, request_headers
                 ),
                 self._is_cacheable_response,
                 force_refresh=force_refresh,
@@ -490,7 +607,7 @@ class JX3APIService:
         except Exception as exc:
             logger.warning(f"接口缓存不可用，直接请求 JX3API endpoint={api_path}: {exc}")
             return await self._base_request(
-                api_path, request_params, out, method, headers
+                api_path, request_params, out, method, request_headers
             ), {
                 "endpoint": api_path,
                 "hit": False,
@@ -669,7 +786,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/chitu/records",
-            params={"token": self.token},
+            params={},
             processor=processor,
             template=""
         )
@@ -704,7 +821,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/chitu/week/records",
-            params={"token": self.token},
+            params={},
             processor=processor,
             template=""
         )
@@ -721,7 +838,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/ranch/chat",
-            params={"token": self.token, "server": server},
+            params={"server": server},
             processor=processor,
             template=""
         )
@@ -742,7 +859,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/ranch/records",
-            params={"token": self.token, "server": server, "expired": expired},
+            params={"server": server, "expired": expired},
             processor=processor,
             template=""
         )
@@ -759,7 +876,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/firework/records",
-            params={"token": self.token,"name": name, "server": server},
+            params={"name": name, "server": server},
             processor=processor,
             template="yanhuan.html"
         )
@@ -778,7 +895,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/arena/recent",
-            params={"server": server, "name":name, "mode":mode, "token": self.token, "ticket": self.ticket},
+            params={"server": server, "name":name, "mode":mode, "ticket": self.ticket},
             processor=processor,
             template="zhanji.html"
         )
@@ -791,7 +908,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/arena/awesome",
-            params={"limit": limit, "mode":mode, "token": self.token, "ticket": self.ticket},
+            params={"limit": limit, "mode":mode, "ticket": self.ticket},
             processor=processor,
             template="mingjianpaihang.html"
         )
@@ -808,7 +925,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/arena/schools",
-            params={"mode": mode, "token": self.token, "ticket": self.ticket},
+            params={"mode": mode, "ticket": self.ticket},
             processor=processor,
             template="mingjiantongji.html"
         )
@@ -868,7 +985,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/rank/battle",
-            params={"server": server, "name": name, "token": self.token},
+            params={"server": server, "name": name},
             processor=processor,
             template="battle_rank.html",
         )
@@ -924,7 +1041,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/rank/castle",
-            params={"server": server, "name": name, "token": self.token},
+            params={"server": server, "name": name},
             processor=processor,
             template="castle_rank.html",
         )
@@ -999,7 +1116,7 @@ class JX3APIService:
 
         return await self._request_api(
             path=path,
-            params={"server": server, "name": name, "token": self.token},
+            params={"server": server, "name": name},
             processor=processor,
             template=template_name
         )
@@ -1060,7 +1177,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/rank/trials",
-            params={"server": server, "kungfu": kungfu, "token": self.token},
+            params={"server": server, "kungfu": kungfu},
             processor=processor,
             template="shilianpaixing.html",
         )
@@ -1125,7 +1242,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/rank/contest",
-            params={"server": server, "camp": camp, "token": self.token},
+            params={"server": server, "camp": camp},
             processor=processor,
             template="wulinzhengba.html",
         )
@@ -1177,7 +1294,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/rank/jianghu",
-            params={"server": server, "name": rank_name, "token": self.token},
+            params={"server": server, "name": rank_name},
             processor=processor,
             template="bounty_rank.html",
         )
@@ -1245,7 +1362,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/rank/ladder",
-            params={"server": server, "mode": mode, "token": self.token},
+            params={"server": server, "mode": mode},
             processor=processor,
             template="kuafumingjian.html",
         )
@@ -1296,7 +1413,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/rank/wanted",
-            params={"server": server, "mode": mode, "token": self.token},
+            params={"server": server, "mode": mode},
             processor=processor,
             template="juedoutiaozhan.html",
         )
@@ -1348,7 +1465,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/role/achievement",
-            params={"server": server,"name": name,"class": 1,"subclass": selected_subclass,"token": self.token,},
+            params={"server": server,"name": name,"class": 1,"subclass": selected_subclass,},
             processor=processor,
             template="zili.html",
         )
@@ -1365,7 +1482,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/school/seniority",
-            params= {"server": server,"school": school,"ticket": self.ticket,"token": self.token,},
+            params= {"server": server,"school": school,"ticket": self.ticket,},
             processor=processor,
             template="zilipaixing.html"
         )
@@ -1378,7 +1495,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/trade/demon",
-            params={"server": server, "limit": limit, "token": self.token},
+            params={"server": server, "limit": limit},
             processor=processor,
             template="jinjia.html"
         )
@@ -1391,7 +1508,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/trade/records",
-            params={"name": Name,"token": self.token, "server": server},
+            params={"name": Name, "server": server},
             processor=processor,
             template="wujia.html"
         )
@@ -1404,7 +1521,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/trade/manufacture",
-            params={"name": Name,"token": self.token, "server": server, "source": source},
+            params={"name": Name, "server": server, "source": source},
             processor=processor,
             template="chengbeng.html"
         )
@@ -1481,7 +1598,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/trade/wanbaolou",
-            params={"id": id,"token": self.token},
+            params={"id": id},
             processor=processor,
             template=""
         )
@@ -1496,7 +1613,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/auction/records",
-            params={"server": server, "name": name, "limit": limit, "token": self.token},
+            params={"server": server, "name": name, "limit": limit},
             processor=processor,
             template="zhengyingpaimai.html"
         )
@@ -1513,7 +1630,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/steed/records",
-            params={"server": server, "token": self.token},
+            params={"server": server},
             processor=processor,
             template="dilujilu.html"
         )
@@ -1620,7 +1737,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/sand/records",
-            params={"server": server, "token": self.token},
+            params={"server": server},
             processor=processor,
             template="shapan.html",
         )
@@ -1638,7 +1755,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/wicked/records",
-            params={"token": self.token, "server": server, "limit": limit},
+            params={"server": server, "limit": limit},
             processor=processor,
             template="zhueevent.html"
         )
@@ -1660,7 +1777,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/event/collect",
-            params={"server": server, "num": num, "token": self.token},
+            params={"server": server, "num": num},
             processor=processor,
             template="qiyuhuizong.html"
         )
@@ -1679,7 +1796,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/event/recent",
-            params={"server": server, "limit": limit, "token": self.token},
+            params={"server": server, "limit": limit},
             processor=processor,
             template="jinqiqiyu.html"
         )
@@ -1702,7 +1819,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/event/records",
-            params= {"server": server, "name": name, "full": full, "token": self.token},
+            params= {"server": server, "name": name, "full": full},
             processor=processor,
             template="juesheqiyu.html"
         )
@@ -1722,7 +1839,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/event/statistics",
-            params={"name": name, "server": server, "limit": limit, "token": self.token},
+            params={"name": name, "server": server, "limit": limit},
             processor=processor,
             template="qiyuliebiao.html"
         )
@@ -1794,7 +1911,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/role/detail",
-            params= {"server": server, "name": name, "history": history, "token": self.token},
+            params= {"server": server, "name": name, "history": history},
             processor=processor,
             template=""
         )
@@ -1813,7 +1930,7 @@ class JX3APIService:
                 "ticket": self.ticket,
             },
             method="POST",
-            headers={"token": self.token},
+            token_in_header=True,
         )
         if isinstance(data, APIErrorResponse):
             return None, data.message or "查询角色在线状态失败"
@@ -1886,7 +2003,6 @@ class JX3APIService:
             "server": server,
             "name": name,
             "format": "calcd",
-            "token": self.token,
         }
         if selected is not None:
             record = (
@@ -1957,7 +2073,6 @@ class JX3APIService:
                     {
                         "server": payload["serverName"],
                         "name": payload["roleName"],
-                        "token": self.token,
                     },
                 )
                 if isinstance(card, dict):
@@ -1998,7 +2113,7 @@ class JX3APIService:
             ValueError: The API fails or returns no selectable equipment records.
         """
         data, _ = await self._cached_request(
-            "/calcd/records", {"server": server, "name": name, "token": self.token}
+            "/calcd/records", {"server": server, "name": name}
         )
         if isinstance(data, APIErrorResponse):
             raise ValueError(data.message or "获取角色装备记录失败")
@@ -2074,7 +2189,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/school/matrix",
-            params= {"kungfu": kungfu, "token": self.token},
+            params= {"kungfu": kungfu},
             processor=processor,
             template=""
         )
@@ -2157,7 +2272,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/school/skills",
-            params= {"kungfu": kungfu, "token": self.token},
+            params= {"kungfu": kungfu},
             processor=processor,
             template="jineng.html"
         )
@@ -2279,7 +2394,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/school/talent",
-            params= {"kungfu": kungfu, "token": self.token},
+            params= {"kungfu": kungfu},
             processor=processor,
             template="qixue.html"
         )
@@ -2306,7 +2421,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/card/record",
-            params={"server": server, "name": name, "token": self.token},
+            params={"server": server, "name": name},
             processor=processor,
             template=""
         )
@@ -2330,7 +2445,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/card/random",
-            params={"server": server, "body": body, "force":force, "token": self.token},
+            params={"server": server, "body": body, "force":force},
             processor=processor,
             template=""
         )
@@ -2361,7 +2476,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/card/records",
-            params={"server": server, "name": name, "token": self.token},
+            params={"server": server, "name": name},
             processor=processor,
             template=""
         )
@@ -2407,7 +2522,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/monster/records",
-            params={"server": server, "name": name, "token": self.token},
+            params={"server": server, "name": name},
             processor=processor,
             template="jingnai.html"
         )
@@ -2421,7 +2536,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/monster/weekly",
-            params= { "token": self.token},
+            params={},
             processor=processor,
             template="baizhan.html"
         )
@@ -2455,7 +2570,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/share/stay",
-            params={"server": server, "token": self.token},
+            params={"server": server},
             processor=processor,
             template="dunchong.html",
         )
@@ -2609,7 +2724,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/saohua/context",
-            params= { "name": name, "token": self.token},
+            params= { "name": name},
             processor=processor,
             template=""
         )
@@ -2700,7 +2815,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/fraud/detail",
-            params= {"server": server, "uid": uid, "token": self.token},
+            params= {"server": server, "uid": uid},
             processor=processor,
             template=""
         )
@@ -2725,7 +2840,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/mentor/search",
-            params= {"label": label, "server": server, "keyword": keyword, "limit": limit, "token": self.token},
+            params= {"label": label, "server": server, "keyword": keyword, "limit": limit},
             processor=processor,
             template="shitu.html"
         )
@@ -2740,7 +2855,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/recruit/search",
-            params= {"server": server, "label": label, "keyword": keyword, "limit": limit, "token": self.token},
+            params= {"server": server, "label": label, "keyword": keyword, "limit": limit},
             processor=processor,
             template="tuanduizhaomu.html"
         )
@@ -2784,7 +2899,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/tieba/item/records",
-            params= {"server": server,"name": name,"limit": limit,"token": self.token,},
+            params= {"server": server,"name": name,"limit": limit,},
             processor=processor,
             template=""
         )
@@ -2808,7 +2923,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/tieba/random",
-            params= {"server": server,"tags": tags,"limit": limit,"token": self.token,},
+            params= {"server": server,"tags": tags,"limit": limit,},
             processor=processor,
             template=""
         )
@@ -2825,7 +2940,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/chat/records",
-            params= {"server": server,"name": name, "limit": limit, "page": page, "token": self.token},
+            params= {"server": server,"name": name, "limit": limit, "page": page},
             processor=processor,
             template="juesheliaotian.html"
         )
@@ -2930,7 +3045,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/mech/decrypt",
-            params= {"token": self.token},
+            params= {},
             processor=processor,
             template=""
         )
@@ -2951,7 +3066,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/reward/statistics",
-            params= {"server": server, "name": name, "limit": limit, "token": self.token},
+            params= {"server": server, "name": name, "limit": limit},
             processor=processor,
             template="diaoluo.html"
         )
@@ -3003,7 +3118,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/trial/bosses",
-            params={"floor": floor, "token": self.token},
+            params={"floor": floor},
             processor=processor,
             template="miaoshang.html",
         )

@@ -26,7 +26,13 @@ with patch.dict(
 
 class ApiRouteTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self.service = JX3APIService({"jx3api_token": "test-token"}, None)
+        self.service = JX3APIService(
+            {
+                "jx3api_token_lv1": "test-token",
+                "jx3api_token_lv2": "test-token",
+            },
+            None,
+        )
         self.api_get = AsyncMock(return_value={})
         self.service._api.get = self.api_get
 
@@ -574,7 +580,7 @@ class ApiRouteTest(unittest.IsolatedAsyncioTestCase):
         self.assert_request_path("/server/search")
         self.assertEqual(
             self.api_get.await_args.kwargs["params"],
-            {"server": "华乾", "token": "test-token"},
+            {"server": "华乾"},
         )
 
     async def test_server_search_caches_missing_names(self):
@@ -676,7 +682,14 @@ class ApiRouteTest(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("name", params)
                 self.assertNotIn("update", params)
 
-    async def test_token_stats_uses_www_domain(self):
+    async def test_token_stats_queries_both_configured_tokens(self):
+        service = JX3APIService(
+            {
+                "jx3api_token_lv1": "lv1-token",
+                "jx3api_token_lv2": "lv2-token",
+            },
+            None,
+        )
         post = AsyncMock(
             return_value={
                 "valid": True,
@@ -685,22 +698,56 @@ class ApiRouteTest(unittest.IsolatedAsyncioTestCase):
                 "remaining": 88,
             }
         )
-        self.service._api.post = post
-        result = await self.service.token_stats()
-        self.assertEqual(
-            post.await_args.args,
-            ("https://www.jx3api.com/token/stats",),
-        )
-        self.assertEqual(
-            result,
-            {"level": 2, "used": 12, "remaining": 88, "valid": True},
-        )
+        service._api.post = post
+        try:
+            result = await service.token_stats()
+        finally:
+            await service.close()
 
-    async def test_token_stats_reports_business_error(self):
-        self.service._api.post = AsyncMock(
+        self.assertEqual(post.await_count, 2)
+        for call in post.await_args_list:
+            self.assertEqual(
+                call.args, ("https://www.jx3api.com/token/stats",)
+            )
+        self.assertEqual(set(result), {"lv1", "lv2"})
+        for stats in result.values():
+            self.assertEqual(
+                stats,
+                {
+                    "configured": True,
+                    "level": 2,
+                    "used": 12,
+                    "remaining": 88,
+                    "valid": True,
+                    "reason": "",
+                },
+            )
+
+    async def test_token_stats_reports_business_error_and_warns(self):
+        service = JX3APIService(
+            {
+                "jx3api_token_lv1": "bad-lv1",
+                "jx3api_token_lv2": "bad-lv2",
+            },
+            None,
+        )
+        service._api.post = AsyncMock(
             return_value=APIErrorResponse(code=401, message="token 无效")
         )
-        self.assertIsNone(await self.service.token_stats())
+        host.logger.reset_mock()
+        try:
+            result = await service.token_stats()
+        finally:
+            await service.close()
+
+        for stats in result.values():
+            self.assertTrue(stats["configured"])
+            self.assertIs(stats["valid"], False)
+            self.assertEqual(stats["reason"], "token 无效")
+        warning_text = " ".join(str(call) for call in host.logger.warning.mock_calls)
+        self.assertIn("LV1 令牌无效", warning_text)
+        self.assertNotIn("bad-lv1", warning_text)
+        self.assertNotIn("bad-lv2", warning_text)
 
     async def test_calendar_unwraps_status_detail_envelope(self):
         detail = {

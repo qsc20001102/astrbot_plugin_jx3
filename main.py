@@ -1,3 +1,4 @@
+import asyncio
 import inspect
 from pathlib import Path
 from sys import maxsize
@@ -33,7 +34,7 @@ PLUGIN_NAME = "astrbot_plugin_jx3"
     "astrbot_plugin_jx3",
     "fxdyz",
     "聚合剑网三游戏数据，提供查询、团队管理、图片渲染、本地避雷和实时事件推送。",
-    "3.6.2",
+    "3.7.0",
     "https://github.com/qsc20001102/astrbot_plugin_jx3",
 )
 class Jx3ApiPlugin(Star):
@@ -61,6 +62,9 @@ class Jx3ApiPlugin(Star):
         # 注册插件管理页接口
         self.webui.register(context, PLUGIN_NAME)
 
+        # 后台校验 LV1/LV2 令牌，避免网络异常拖慢插件启动。
+        self._token_validation_task: asyncio.Task | None = None
+
         # 声明指令集
         self.command_map = {}
 
@@ -84,6 +88,15 @@ class Jx3ApiPlugin(Star):
             # 开启实时事件通道
             await self.event_push.initialize()
 
+            # 启动后校验令牌：LV1 配置但无效时按约定输出警告日志。
+            self._token_validation_task = asyncio.create_task(
+                self.jx3api.validate_tokens(),
+                name="jx3api-token-validation",
+            )
+            self._token_validation_task.add_done_callback(
+                self._log_token_validation_result
+            )
+
         except Exception:
             if self.event_push is not None:
                 await self.event_push.stop()
@@ -96,8 +109,27 @@ class Jx3ApiPlugin(Star):
 
         logger.info("jx3api 异步插件初始化完成")
 
+    @staticmethod
+    def _log_token_validation_result(task: asyncio.Task) -> None:
+        """记录后台令牌校验任务中未预期的异常。"""
+        try:
+            task.result()
+        except asyncio.CancelledError:
+            return
+        except Exception:
+            logger.exception("校验 JX3API LV1/LV2 令牌失败")
+
     async def terminate(self):
         """可选择实现异步的插件销毁方法，当插件被卸载/停用时会调用。"""
+
+        if self._token_validation_task and not self._token_validation_task.done():
+            self._token_validation_task.cancel()
+            try:
+                await self._token_validation_task
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                logger.exception("停止 JX3API 令牌校验任务失败")
 
         if self.cache:
             await self.cache.stop()

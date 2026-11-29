@@ -114,7 +114,7 @@ class EquipmentTest(unittest.IsolatedAsyncioTestCase):
         await self.cache.initialize()
         self.command_token = self.cache.enter_command("装备", ["江南", "旧角色"])
         self.service = JX3APIService(
-            {"jx3api_token": "test-token"}, self.db, self.cache
+            {"jx3api_token_lv2": "test-token"}, self.db, self.cache
         )
         self.records = {
             "serverName": "梦江南",

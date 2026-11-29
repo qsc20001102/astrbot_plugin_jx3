@@ -104,7 +104,7 @@ class AttributeTest(unittest.IsolatedAsyncioTestCase):
         self.cache = CacheService(self.db, Path(self.temp_dir.name) / "images")
         await self.cache.initialize()
         self.service = JX3APIService(
-            {"jx3api_token": "test-token"}, self.db, self.cache
+            {"jx3api_token_lv2": "test-token"}, self.db, self.cache
         )
         self.api_get = AsyncMock(
             side_effect=[

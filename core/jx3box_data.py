@@ -34,8 +34,6 @@ class JX3BOXService:
         self._sql_db = sqlite
         self._cache_db = cache_sqlite or sqlite
 
-        self.token = self._config.get("jx3api_token", "")
-
     async def close(self):
         """释放底层 APIClient 资源"""
         if self._api:

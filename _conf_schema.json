@@ -23,11 +23,17 @@
       }
     }
   },
-  "jx3api_token": {
-    "description": "JX3API Token",
+  "jx3api_token_lv1": {
+    "description": "JX3API LV1 令牌",
     "type": "string",
     "default": "",
-    "hint": "前往https://www.jx3api.com/注册并购买Token。"
+    "hint": "LV1 级接口优先使用此令牌；未配置或失效时自动回退 LV2 令牌。LV0 免费接口不发送令牌。"
+  },
+  "jx3api_token_lv2": {
+    "description": "JX3API LV2 令牌",
+    "type": "string",
+    "default": "",
+    "hint": "LV2 级接口只使用此令牌，不会回退 LV1；同时作为 LV1 令牌未配置或失效时的回退令牌。"
   },
   "jx3api_ticket": {
     "description": "推栏标识",

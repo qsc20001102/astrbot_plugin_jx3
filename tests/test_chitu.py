@@ -48,7 +48,7 @@ QUERIES = (
 
 class ChituTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self.service = JX3APIService({"jx3api_token": "test-token"}, None)
+        self.service = JX3APIService({"jx3api_token_lv2": "test-token"}, None)
         self.api_get = AsyncMock()
         self.service._api.get = self.api_get
 

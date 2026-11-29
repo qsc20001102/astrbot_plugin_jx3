@@ -17,24 +17,61 @@
         <button class="button button--secondary" id="refresh" type="button">刷新数据</button>
       </header>
 
-      <section class="token-summary" aria-label="JX3API 令牌统计">
-        <div class="token-stat">
-          <span>令牌等级</span>
-          <strong id="token-level">—</strong>
-        </div>
-        <div class="token-stat">
-          <span>已用次数</span>
-          <strong id="token-used">—</strong>
-        </div>
-        <div class="token-stat">
-          <span>剩余次数</span>
-          <strong id="token-remaining">—</strong>
-        </div>
-        <div class="token-stat">
-          <span>令牌状态</span>
-          <strong class="token-status" id="token-valid">未获取</strong>
-        </div>
-      </section>
+      <div class="token-summaries">
+        <section class="token-card" aria-label="LV1 令牌统计">
+          <header class="token-card__header">
+            <div>
+              <h2>LV1 令牌</h2>
+              <p>用于 LV1 级接口；未配置或失效时自动回退 LV2 令牌</p>
+            </div>
+          </header>
+          <div class="token-summary">
+            <div class="token-stat">
+              <span>令牌等级</span>
+              <strong id="token-lv1-level">—</strong>
+            </div>
+            <div class="token-stat">
+              <span>已用次数</span>
+              <strong id="token-lv1-used">—</strong>
+            </div>
+            <div class="token-stat">
+              <span>剩余次数</span>
+              <strong id="token-lv1-remaining">—</strong>
+            </div>
+            <div class="token-stat">
+              <span>令牌状态</span>
+              <strong class="token-status" id="token-lv1-valid">未获取</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="token-card" aria-label="LV2 令牌统计">
+          <header class="token-card__header">
+            <div>
+              <h2>LV2 令牌</h2>
+              <p>用于 LV2 级接口，并作为 LV1 令牌失效后的回退</p>
+            </div>
+          </header>
+          <div class="token-summary">
+            <div class="token-stat">
+              <span>令牌等级</span>
+              <strong id="token-lv2-level">—</strong>
+            </div>
+            <div class="token-stat">
+              <span>已用次数</span>
+              <strong id="token-lv2-used">—</strong>
+            </div>
+            <div class="token-stat">
+              <span>剩余次数</span>
+              <strong id="token-lv2-remaining">—</strong>
+            </div>
+            <div class="token-stat">
+              <span>令牌状态</span>
+              <strong class="token-status" id="token-lv2-valid">未获取</strong>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <nav class="tabs" aria-label="管理分类" role="tablist">
         <button class="tab is-active" type="button" role="tab" aria-selected="true" data-tab="session-control">会话控制</button>

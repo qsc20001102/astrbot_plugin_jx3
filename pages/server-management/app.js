@@ -12,7 +12,7 @@ const state = {
   team_kungfu_icons: {},
   team_rule_sessions: [],
   team_rule_config: null,
-  token_stats: null,
+  token_stats: { lv1: null, lv2: null },
   cache: {
     defaults: { api: 300, image: 300 },
     limits: { api_memory_max_mb: 16, image_max_mb: 512 },
@@ -45,25 +45,37 @@ function formatBytes(value) {
   return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
-function renderTokenStats() {
-  const stats = state.token_stats;
-  byId("token-level").textContent = Number.isSafeInteger(stats?.level)
-    ? `LV.${stats.level}`
+function renderTokenSummary(prefix, stats) {
+  const configured = stats?.configured !== false;
+  byId(`token-${prefix}-level`).textContent =
+    configured && Number.isSafeInteger(stats?.level) ? `LV.${stats.level}` : "—";
+  byId(`token-${prefix}-used`).textContent = configured
+    ? formatUsageCount(stats?.used)
     : "—";
-  byId("token-used").textContent = formatUsageCount(stats?.used);
-  byId("token-remaining").textContent = formatUsageCount(stats?.remaining);
+  byId(`token-${prefix}-remaining`).textContent = configured
+    ? formatUsageCount(stats?.remaining)
+    : "—";
 
-  const status = byId("token-valid");
+  const status = byId(`token-${prefix}-valid`);
   status.classList.remove("token-status--valid", "token-status--invalid");
-  if (stats?.valid === true) {
+  status.removeAttribute("title");
+  if (!configured) {
+    status.textContent = "未配置";
+  } else if (stats?.valid === true) {
     status.textContent = "有效";
     status.classList.add("token-status--valid");
   } else if (stats?.valid === false) {
     status.textContent = "无效";
     status.classList.add("token-status--invalid");
+    if (stats?.reason) status.title = stats.reason;
   } else {
     status.textContent = "未获取";
   }
+}
+
+function renderTokenStats() {
+  renderTokenSummary("lv1", state.token_stats?.lv1);
+  renderTokenSummary("lv2", state.token_stats?.lv2);
 }
 
 function showToast(message, isError = false) {

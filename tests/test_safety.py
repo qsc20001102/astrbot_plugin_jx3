@@ -18,6 +18,7 @@ with patch.dict(
         "astrbot.api": types.SimpleNamespace(logger=Mock()),
     },
 ):
+    import core.request as request_module
     from core.request import APIClient
 
 
@@ -129,7 +130,7 @@ class RequestSafetyTest(unittest.IsolatedAsyncioTestCase):
         await self.runner.cleanup()
 
     async def test_success_and_failures_do_not_log_credentials(self):
-        with patch("core.request.logger") as logger:
+        with patch.object(request_module, "logger") as logger:
             result = await self.client.post(
                 self.url + "/?token=secret-token",
                 {"ticket": "secret-ticket"},
@@ -146,7 +147,7 @@ class RequestSafetyTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("secret-ticket", str(logger.mock_calls))
 
     async def test_oversized_response_rejected_and_session_reusable(self):
-        with patch("core.request.logger") as logger:
+        with patch.object(request_module, "logger") as logger:
             self.assertIsNone(await self.client.get(self.url + "/large"))
         logger.error.assert_called()
         self.assertIsNotNone(await self.client.get(self.url + "/ok"))

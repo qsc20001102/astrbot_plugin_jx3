@@ -62,7 +62,15 @@ class CacheService:
     MAX_IMAGE_MB_LIMIT = 10_240
     CLEANUP_INTERVAL_SECONDS = 60
     _SENSITIVE_KEYS = frozenset(
-        {"token", "ticket", "authorization", "access_token", "jx3api_token"}
+        {
+            "token",
+            "ticket",
+            "authorization",
+            "access_token",
+            "jx3api_token",
+            "jx3api_token_lv1",
+            "jx3api_token_lv2",
+        }
     )
     _NO_CACHE_API_DEFAULTS = frozenset(
         {

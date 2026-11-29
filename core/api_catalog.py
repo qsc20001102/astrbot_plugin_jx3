@@ -12,6 +12,92 @@ from __future__ import annotations
 
 from .features import FEATURE_SECTIONS
 
+# 接口所需令牌档位，取自 JX3API 官方文档（https://www.jx3api.com/openapi）
+# 的 ``x-level`` 字段，2026-11-29 核对。
+# 0 = 免费接口；1 = LV1 接口；2 = LV2 接口。
+# LV1 令牌只能调用 0/1 级接口，LV2 令牌可调用 0/1/2 级接口。
+API_LEVELS: dict[str, int] = {
+    "/active/calendar": 0,
+    "/active/celebs": 0,
+    "/arena/awesome": 1,
+    "/arena/recent": 1,
+    "/arena/schools": 1,
+    "/auction/records": 2,
+    "/battle/records": 0,
+    "/calcd/attribute": 2,
+    "/calcd/detail": 2,
+    "/calcd/records": 2,
+    "/card/random": 2,
+    "/card/record": 2,
+    "/card/records": 2,
+    "/chat/records": 2,
+    "/chitu/records": 2,
+    "/chitu/week/records": 2,
+    "/choice/answer": 0,
+    "/choice/drink": 0,
+    "/choice/food": 0,
+    "/event/collect": 1,
+    "/event/recent": 1,
+    "/event/records": 1,
+    "/event/statistics": 1,
+    "/exam/search": 0,
+    "/firework/records": 2,
+    "/food/list": 0,
+    "/fraud/detail": 1,
+    "/home/flower": 0,
+    "/mech/decrypt": 1,
+    "/mentor/search": 1,
+    "/monster/records": 2,
+    "/monster/weekly": 2,
+    "/news/announce": 0,
+    "/news/records": 0,
+    "/ranch/chat": 2,
+    "/ranch/records": 1,
+    "/rank/battle": 1,
+    "/rank/castle": 1,
+    "/rank/contest": 2,
+    "/rank/guild": 1,
+    "/rank/jianghu": 2,
+    "/rank/ladder": 2,
+    "/rank/records": 1,
+    "/rank/trials": 1,
+    "/rank/wanted": 2,
+    "/recruit/search": 1,
+    "/reward/statistics": 1,
+    "/role/achievement": 2,
+    "/role/detail": 1,
+    "/role/online/status": 1,
+    "/sand/records": 1,
+    "/saohua/content": 0,
+    "/saohua/context": 2,
+    "/saohua/random": 0,
+    "/saohua/zhanan": 0,
+    "/school/matrix": 1,
+    "/school/seniority": 1,
+    "/school/skills": 1,
+    "/school/talent": 1,
+    "/server/search": 0,
+    "/server/status/check": 0,
+    "/share/stay": 2,
+    "/skill/rework": 0,
+    "/steed/records": 2,
+    "/tieba/item/records": 1,
+    "/tieba/random": 1,
+    "/trade/demon": 1,
+    "/trade/manufacture": 2,
+    "/trade/records": 1,
+    "/trade/wanbaolou": 2,
+    "/trial/bosses": 1,
+    "/voice/channels": 0,
+    "/wicked/records": 2,
+}
+
+
+def api_level(api_path: str) -> int:
+    """返回接口所需等级；未登记的接口按免费接口处理。"""
+    return API_LEVELS.get(api_path, 0)
+
+
 # 大分类顺序：与功能开关页的分类顺序一致，只保留有 JX3API 接口的分类。
 API_CATEGORY_ORDER: tuple[str, ...] = (
     "activity",
