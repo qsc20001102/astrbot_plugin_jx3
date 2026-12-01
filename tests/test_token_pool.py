@@ -38,6 +38,7 @@ class ApiLevelCatalogTest(unittest.TestCase):
         self.assertEqual(API_LEVELS["/role/online/status"], 1)
         self.assertEqual(API_LEVELS["/chitu/records"], 2)
         self.assertEqual(API_LEVELS["/calcd/attribute"], 2)
+        self.assertEqual(API_LEVELS["/monster/forward"], 2)
 
     def test_service_paths_all_have_a_registered_level(self):
         """业务代码中出现的接口路径都必须登记等级，避免新增接口漏配令牌。"""

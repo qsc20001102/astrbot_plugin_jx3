@@ -858,7 +858,7 @@ class MessageBuilder:
 
     async def  jueshe(self, event: AstrMessageEvent,server: str, name: str):
         """ 角色 服务器 名称 """
-        return await self.plain_msg(event, lambda: self.jx3api.jueshe(server, name, 1))
+        return await self.plain_msg(event, lambda: self.jx3api.jueshe(server, name))
 
     async def  juesezaixian(self, event: AstrMessageEvent, server: str, name: str):
         """ 在线 服务器 角色 """

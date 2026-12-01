@@ -667,6 +667,43 @@ class ApiRouteTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(params["class"], 1)
         self.assertEqual(params["subclass"], "")
 
+    async def test_role_detail_drops_history_parameter(self):
+        self.api_get.return_value = {
+            "zoneName": "电信区",
+            "serverName": "梦江南",
+            "roleName": "测试角色",
+            "roleHistory": {
+                "roleNames": [
+                    {"server": "梦江南", "name": "旧角色名", "time": 1700000000}
+                ],
+                "TongNames": [
+                    {"server": "梦江南", "name": "旧帮会名", "time": 1700003600}
+                ],
+            },
+        }
+
+        result = await self.service.jueshe("梦江南", "测试角色")
+
+        self.assert_request_path("/role/detail")
+        self.assertEqual(
+            self.api_get.await_args.kwargs["params"],
+            {"server": "梦江南", "name": "测试角色", "token": "test-token"},
+        )
+        self.assertEqual(result["code"], 200)
+        self.assertIn("旧角色名", result["data"])
+        self.assertIn("旧帮会名", result["data"])
+
+    async def test_baizhan_uses_monster_forward_endpoint(self):
+        self.api_get.return_value = {"start": 1700000000, "end": 1700600000}
+
+        result = await self.service.baizhan()
+
+        self.assert_request_path("/monster/forward")
+        self.assertNotIn("weekly", self.api_get.await_args.args[0])
+        self.assertEqual(result["code"], 200)
+        self.assertTrue(result["data"]["start"])
+        self.assertTrue(result["data"]["end"])
+
     async def test_school_queries_use_kungfu_parameter(self):
         queries = (
             (self.service.zhenyan, "/school/matrix"),

@@ -1844,8 +1844,8 @@ class JX3APIService:
             template="qiyuliebiao.html"
         )
 
-    async def jueshe(self,server: str, name: str, history:int) -> Dict[str, Any]:
-        """角色详情"""
+    async def jueshe(self, server: str, name: str) -> Dict[str, Any]:
+        """角色详情；JX3API 固定返回角色名与帮会历史。"""
         async def processor(data: Any, return_data: Dict[str, Any]) -> None:
             role_history = data.get("roleHistory") or {}
             role_names = role_history.get("roleNames") or []
@@ -1858,12 +1858,12 @@ class JX3APIService:
                 if not isinstance(item, dict):
                     continue
 
-                server = item.get("server") or "未知服务器"
-                name = item.get("name") or "未知角色名"
+                item_server = item.get("server") or "未知服务器"
+                item_name = item.get("name") or "未知角色名"
                 time_text = format_time(item.get("time", 0))
 
                 role_history_lines.append(
-                    f"{time_text}　{server}·{name}"
+                    f"{time_text}　{item_server}·{item_name}"
                 )
 
             if role_history_lines:
@@ -1878,12 +1878,12 @@ class JX3APIService:
                 if not isinstance(item, dict):
                     continue
 
-                server = item.get("server") or "未知服务器"
+                item_server = item.get("server") or "未知服务器"
                 tong_name = item.get("name") or "无帮会"
                 time_text = format_time(item.get("time", 0))
 
                 tong_history_lines.append(
-                    f"{time_text}　{server}·{tong_name}"
+                    f"{time_text}　{item_server}·{tong_name}"
                 )
 
             if tong_history_lines:
@@ -1911,7 +1911,7 @@ class JX3APIService:
 
         return await self._request_api(
             path="/role/detail",
-            params= {"server": server, "name": name, "history": history},
+            params={"server": server, "name": name},
             processor=processor,
             template=""
         )
@@ -2535,7 +2535,7 @@ class JX3APIService:
             return_data["data"]["end"]  = format_time(data["end"])
 
         return await self._request_api(
-            path="/monster/weekly",
+            path="/monster/forward",
             params={},
             processor=processor,
             template="baizhan.html"
