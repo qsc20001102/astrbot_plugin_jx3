@@ -16,6 +16,8 @@ tests/*
 !tests/test_api_routes.py
 !tests/test_event_push.py
 !tests/test_token_pool.py
+!tests/test_steed.py
+!tests/test_chengbeng.py
 .pytest_cache/
 .coverage
 .coverage.*

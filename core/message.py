@@ -762,9 +762,9 @@ class MessageBuilder:
         """ 物价 外观名称 服务器"""    
         return await self.T2I_image_msg(event, lambda: self.jx3api.wujia(Name, server)) 
 
-    async def  chengbeng(self, event: AstrMessageEvent, server: str ,Name: str ,source : int = 0):
-        """ 成本 服务器 物品名称 """    
-        return await self.T2I_image_msg(event, lambda: self.jx3api.chengbeng(Name, server,source)) 
+    async def  chengbeng(self, event: AstrMessageEvent, server: str ,Name: str):
+        """ 成本 服务器 物品名称（成品名、配方名或完整物品编号） """
+        return await self.T2I_image_msg(event, lambda: self.jx3api.chengbeng(server, Name))
 
     async def  kanhao(self, event: AstrMessageEvent,id: str):
         """ 看号 万宝楼编号 """    

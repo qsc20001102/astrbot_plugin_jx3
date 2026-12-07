@@ -1513,15 +1513,129 @@ class JX3APIService:
             template="wujia.html"
         )
 
-    async def chengbeng(self, Name: str, server:str, source: int) -> Dict[str, Any]:
-        """成本计算"""
-        # 数据处理
+    async def chengbeng(self, server: str, name: str) -> Dict[str, Any]:
+        """配方成本。
+
+        2026-12-05 起接口返回 ``product``/``materials``/``summary`` 结构，
+        这里归一化成本页模板使用的字段；缺失的可选字段按空值处理。
+        """
+
+        def money(value: Any) -> int:
+            try:
+                return int(value)
+            except (TypeError, ValueError, OverflowError):
+                return 0
+
+        def price_item(price: Any) -> Dict[str, Any]:
+            """交易行价格；无行情时全部按 0 处理。"""
+            if not isinstance(price, dict):
+                price = {}
+            return {
+                "lowestPrice": money(price.get("lowest")),
+                "avgPrice": money(price.get("avg")),
+                "highestPrice": money(price.get("highest")),
+                "sampleSize": money(price.get("sample")),
+                "updatedAt": money(price.get("updated_at")),
+                "source": price.get("source") or "",
+            }
+
+        def tip_text(value: Any) -> str:
+            """配方说明是 <text>text="..." font=18</text>，只保留引号内文本。"""
+            text = clean_jx3_text(value)
+            match = re.search(r'text\s*=\s*"([^"]*)"', text)
+            return (match.group(1) if match else text).strip()
+
         async def processor(data: Any, return_data: Dict[str, Any]) -> None:
-            return_data["data"] = data
+            if not isinstance(data, dict):
+                return_data["msg"] = "配方数据格式异常"
+                return
+
+            product = data.get("product")
+            if not isinstance(product, dict) or not product:
+                return_data["msg"] = "未找到该配方"
+                return
+
+            materials = []
+            for item in data.get("materials") or []:
+                if not isinstance(item, dict):
+                    continue
+
+                price_type = str(item.get("price_type") or "")
+                price = item.get("price")
+                if price_type == "trading":
+                    price_value: Any = price_item(price)
+                elif price_type == "store":
+                    price_value = money(
+                        price.get("lowest") if isinstance(price, dict) else price
+                    )
+                else:
+                    price_value = price_item(price) if isinstance(price, dict) else 0
+
+                sources = []
+                for source in item.get("sources") or []:
+                    if not isinstance(source, dict):
+                        continue
+                    source_name = str(source.get("name") or "").strip()
+                    if source_name and source_name not in sources:
+                        sources.append(source_name)
+
+                materials.append(
+                    {
+                        "name": item.get("name") or "",
+                        "iconId": item.get("icon") or 0,
+                        "quality": item.get("quality") or 1,
+                        "quantity": money(item.get("quantity")),
+                        "type": price_type,
+                        "price": price_value,
+                        "sources": sources,
+                    }
+                )
+
+            summary = data.get("summary")
+            summary = summary if isinstance(summary, dict) else {}
+            total = summary.get("total")
+            total = total if isinstance(total, dict) else {}
+            subtotal = summary.get("subtotal")
+            subtotal = subtotal if isinstance(subtotal, dict) else {}
+
+            tip = tip_text(data.get("tip"))
+
+            return_data["data"] = {
+                "server": data.get("server") or server,
+                "craft": data.get("craft") or "",
+                "craftId": data.get("craft_id") or 0,
+                "recipeId": data.get("recipe_id") or 0,
+                "recipeName": data.get("recipe_name") or "",
+                "group": data.get("group") or "",
+                "level": money(data.get("level")),
+                "exp": money(data.get("exp")),
+                "costVigor": money(data.get("vigor")),
+                "needExpertise": bool(data.get("need_expertise")),
+                "name": product.get("name") or "",
+                "iconId": product.get("icon") or 0,
+                "quality": product.get("quality") or 1,
+                "createItemMin": money(product.get("min_count")),
+                "createItemMax": money(product.get("max_count")),
+                "createItemIndex": product.get("item_id") or "",
+                "tipInfo": [{"text": tip}] if tip else [],
+                "price": price_item(product.get("price")),
+                "items": materials,
+                "materialCount": money(summary.get("material_count"))
+                or len(materials),
+                "complete": bool(summary.get("complete", True)),
+                "total": {
+                    "lowestTotal": money(total.get("lowest")),
+                    "avgTotal": money(total.get("avg")),
+                    "highestTotal": money(total.get("highest")),
+                    "subtotalLowest": money(subtotal.get("lowest")),
+                    "subtotalAvg": money(subtotal.get("avg")),
+                    "subtotalHighest": money(subtotal.get("highest")),
+                },
+            }
 
         return await self._request_api(
             path="/trade/manufacture",
-            params={"name": Name, "server": server, "source": source},
+            params={"name": name, "server": server},
             processor=processor,
             template="chengbeng.html"
         )
@@ -1620,13 +1734,28 @@ class JX3APIService:
 
     async def dilujilu(self, server: str) -> Dict[str, Any]:
         """的卢拍卖"""
-        # 数据处理
+        # 数据处理：部分记录可能缺少拍卖相关字段（如未被竞拍），缺失时留空
         async def processor(data: Any, return_data: Dict[str, Any]) -> None:
-            for item in data:
-                item["refreshTime"] = format_time(item["refreshTime"])
-                item["captureTime"] = format_time(item["captureTime"])
-                item["auctionTime"] = format_time(item["auctionTime"])
-            return_data["data"]["list"] = data
+            items = []
+            for item in data if isinstance(data, list) else []:
+                if not isinstance(item, dict):
+                    continue
+                items.append(
+                    {
+                        "zone": item.get("zone") or "",
+                        "server": item.get("server") or "",
+                        "mapName": item.get("mapName") or "",
+                        "refreshTime": format_time(item.get("refreshTime")),
+                        "captureTime": format_time(item.get("captureTime")),
+                        "captureRoleName": item.get("captureRoleName") or "",
+                        "captureCampName": item.get("captureCampName") or "",
+                        "auctionTime": format_time(item.get("auctionTime")),
+                        "auctionAmount": item.get("auctionAmount") or "",
+                        "auctionRoleName": item.get("auctionRoleName") or "",
+                        "auctionCampName": item.get("auctionCampName") or "",
+                    }
+                )
+            return_data["data"]["list"] = items
 
         return await self._request_api(
             path="/steed/records",

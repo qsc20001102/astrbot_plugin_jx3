@@ -1,4 +1,4 @@
-{# template-title: {{ name }} - 制作成本计算 #}
+{# template-title: {{ name }} - 配方成本 #}
 
 
 {# ==========================================================
@@ -36,10 +36,10 @@
 <div class="container">
 
     <header class="page-header">
-        <h1 class="page-title">制作成本计算</h1>
+        <h1 class="page-title">配方成本</h1>
 
         <p class="page-subtitle">
-            根据交易行实时行情与商店固定价格计算制作材料成本
+            根据交易行实时行情与商店固定价格计算单次制作成本
         </p>
     </header>
 
@@ -70,6 +70,15 @@
                     <span class="quality-badge quality-{{ quality }}">
                         品质 {{ quality }}
                     </span>
+                </div>
+
+
+                <div class="recipe-meta">
+                    {% if craft %}<span class="material-tag">{{ craft }}</span>{% endif %}
+                    {% if group %}<span class="material-tag">{{ group }}</span>{% endif %}
+                    {% if recipeName %}<span class="material-tag">配方：{{ recipeName }}</span>{% endif %}
+                    {% if recipeId %}<span class="material-tag">配方编号 {{ recipeId }}</span>{% endif %}
+                    {% if needExpertise %}<span class="material-tag tag-quality-5">需要专精</span>{% endif %}
                 </div>
 
 
@@ -109,6 +118,23 @@
                     <div class="stat-item">
                         <div class="stat-label">物品编号</div>
                         <div class="stat-value">{{ createItemIndex }}</div>
+                    </div>
+
+                    <div class="stat-item">
+                        <div class="stat-label">技艺</div>
+                        <div class="stat-value">{{ craft or "未知" }}</div>
+                    </div>
+
+                    <div class="stat-item">
+                        <div class="stat-label">分类</div>
+                        <div class="stat-value">{{ group or "未知" }}</div>
+                    </div>
+
+                    <div class="stat-item">
+                        <div class="stat-label">专精要求</div>
+                        <div class="stat-value">
+                            {{ "需要" if needExpertise else "不需要" }}
+                        </div>
                     </div>
 
                 </div>
@@ -184,7 +210,7 @@
                     <span>制作材料总成本</span>
 
                     <span class="summary-count">
-                        共 {{ items|length }} 种材料
+                        共 {{ materialCount or (items|length) }} 种材料{% if not complete %}（部分缺少价格）{% endif %}
                     </span>
                 </div>
 
@@ -216,12 +242,32 @@
 
                 </div>
 
-                <div class="subtotal-row">
-                    <span class="subtotal-label">接口成本小计</span>
+                <div class="subtotal-grid">
 
-                    <span class="subtotal-value">
-                        {{ format_money(total.subtotal) }}
-                    </span>
+                    <div class="subtotal-item">
+                        <div class="subtotal-label">单件最低</div>
+
+                        <div class="subtotal-value">
+                            {{ format_money(total.subtotalLowest) }}
+                        </div>
+                    </div>
+
+                    <div class="subtotal-item">
+                        <div class="subtotal-label">单件平均</div>
+
+                        <div class="subtotal-value">
+                            {{ format_money(total.subtotalAvg) }}
+                        </div>
+                    </div>
+
+                    <div class="subtotal-item">
+                        <div class="subtotal-label">单件最高</div>
+
+                        <div class="subtotal-value">
+                            {{ format_money(total.subtotalHighest) }}
+                        </div>
+                    </div>
+
                 </div>
 
             </div>
@@ -281,7 +327,7 @@
                                 </span>
                             {% else %}
                                 <span class="material-tag">
-                                    {{ item.type }}
+                                    {{ item.type if item.type and item.type != "unknown" else "未知" }}
                                 </span>
                             {% endif %}
 
@@ -289,7 +335,7 @@
                                 品质 {{ item.quality }}
                             </span>
 
-                            {% if item.genre is not none %}
+                            {% if item.genre %}
                                 <span class="material-tag">
                                     分类 {{ item.genre }}
                                 </span>
@@ -418,6 +464,12 @@
                             </span>
                         </div>
 
+                    {% endif %}
+
+                    {% if item.sources %}
+                    <div class="material-source">
+                        来源：{{ item.sources|join("、") }}
+                    </div>
                     {% endif %}
 
                 </div>

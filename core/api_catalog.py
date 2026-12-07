@@ -145,7 +145,7 @@ API_CATALOG: dict[str, tuple[str, str]] = {
     # 物价交易
     "/trade/demon": ("金价行情", "trade"),
     "/trade/records": ("物品价格", "trade"),
-    "/trade/manufacture": ("成本计算", "trade"),
+    "/trade/manufacture": ("配方成本", "trade"),
     "/trade/wanbaolou": ("编号搜索", "trade"),
     # 阵营竞拍
     "/auction/records": ("阵营拍卖", "trade"),

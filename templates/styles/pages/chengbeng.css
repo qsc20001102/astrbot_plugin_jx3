@@ -132,9 +132,17 @@
        主信息参数
     ============================== */
 
+    .recipe-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 9px;
+        margin: 0 0 18px;
+    }
+
     .stat-grid {
         display: grid;
-        grid-template-columns: repeat(5, minmax(120px, 1fr));
+        grid-template-columns: repeat(4, minmax(120px, 1fr));
         gap: 14px;
     }
 
@@ -245,26 +253,29 @@
         line-height: 1.7;
     }
 
-    .subtotal-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 16px;
+    .subtotal-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
         margin-top: 17px;
-        padding: 17px 18px;
+    }
+
+    .subtotal-item {
+        padding: 15px 12px;
         background: #f4f4f8;
         border-radius: 11px;
+        text-align: center;
     }
 
     .subtotal-label {
+        margin-bottom: 8px;
         color: #555;
-        font-size: 20px;
+        font-size: 19px;
     }
 
     .subtotal-value {
         color: #2e8b57;
-        font-size: 26px;
+        font-size: 24px;
         font-weight: 800;
     }
 
@@ -523,6 +534,13 @@
         margin-top: 15px;
         color: #888;
         font-size: 18px;
+        line-height: 1.6;
+    }
+
+    .material-source {
+        margin-top: 14px;
+        color: #888;
+        font-size: 17px;
         line-height: 1.6;
     }
 
