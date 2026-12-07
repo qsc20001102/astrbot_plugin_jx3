@@ -39,7 +39,7 @@ class MessageBuilder:
             "jineng", "qixue", "liaotian",
             "xiaoyao", "huajia", "baishi", "shoutu",
             "tuanduizhaomu", "tuanzhang", "tuanpai", "zhuangtai", "team_view",
-            "diaoluo", "hong", "zili", "jiaoyihang", "bilei_all", "bilei_select",
+            "diaoluo", "moniheiben", "hong", "zili", "jiaoyihang", "bilei_all", "bilei_select",
             "shuxing", "zhuangbei",
         }
     )
@@ -1000,9 +1000,20 @@ class MessageBuilder:
         """ 解密"""
         return await self.plain_msg(event, self.jx3api.jiemi)
 
-    async def  diaoluo(self, event: AstrMessageEvent, name: str,  server: str = "", limit: str = "20",):
-        """ 掉落 物品 服务器 数量 """
-        return await self.T2I_image_msg(event, lambda: self.jx3api.diaoluo(name, server, limit))
+    async def  diaoluo(self, event: AstrMessageEvent, name: str = "", boss: str = ""):
+        """ 掉落 [副本名称] [BOSS名称] """
+        return await self.T2I_image_msg(
+            event,
+            lambda: self.jx3api.raid_rewards(name, boss),
+        )
+
+    async def  moniheiben(self, event: AstrMessageEvent, name: str = "", boss: str = ""):
+        """ 模拟黑本 [副本名称] [BOSS名称] """
+        return await self.T2I_image_msg(
+            event,
+            lambda: self.jx3api.raid_simulate(name, boss),
+            disable_cache=True,
+        )
 
     async def  miaoshang(self, event: AstrMessageEvent, floor: int = 1):
         """ 秒伤 层数 """

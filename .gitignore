@@ -18,6 +18,7 @@ tests/*
 !tests/test_token_pool.py
 !tests/test_steed.py
 !tests/test_chengbeng.py
+!tests/test_raid_rewards.py
 .pytest_cache/
 .coverage
 .coverage.*

@@ -62,8 +62,9 @@ API_LEVELS: dict[str, int] = {
     "/rank/records": 1,
     "/rank/trials": 1,
     "/rank/wanted": 2,
+    "/raid/rewards": 1,
+    "/raid/simulate": 1,
     "/recruit/search": 1,
-    "/reward/statistics": 1,
     "/role/achievement": 2,
     "/role/detail": 1,
     "/role/online/status": 1,
@@ -226,8 +227,10 @@ API_CATALOG: dict[str, tuple[str, str]] = {
     # 副本秘境
     # 秘境方位
     "/mech/decrypt": ("秘境方位", "dungeon"),
-    # 掉落统计
-    "/reward/statistics": ("掉落统计", "dungeon"),
+    # 副本掉落
+    "/raid/rewards": ("副本掉落", "dungeon"),
+    # 模拟黑本
+    "/raid/simulate": ("模拟黑本", "dungeon"),
     # 试炼之地
     "/trial/bosses": ("秒伤计算", "dungeon"),
 }

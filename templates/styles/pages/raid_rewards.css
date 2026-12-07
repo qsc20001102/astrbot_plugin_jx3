@@ -1,0 +1,255 @@
+.raid-rewards-page {
+    padding-bottom: var(--jx3-space-2);
+}
+
+/* 副本信息 */
+.raid-hero {
+    position: relative;
+    margin-bottom: var(--jx3-space-6);
+    padding: 24px 32px 20px;
+    overflow: hidden;
+    border: 1px solid var(--jx3-border);
+    border-radius: var(--jx3-radius-lg);
+    background:
+        radial-gradient(circle at 50% -30%, rgba(200, 151, 62, 0.22), transparent 58%),
+        linear-gradient(180deg, #fffdf8, var(--jx3-surface));
+    box-shadow: var(--jx3-shadow-md);
+    text-align: center;
+}
+
+.raid-hero::after {
+    position: absolute;
+    right: 14px;
+    bottom: 12px;
+    width: 54px;
+    height: 54px;
+    border-right: 2px solid var(--jx3-border-soft);
+    border-bottom: 2px solid var(--jx3-border-soft);
+    border-radius: 0 0 8px 0;
+    content: "";
+    pointer-events: none;
+}
+
+.raid-hero__eyebrow {
+    color: var(--jx3-gold-bright);
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+}
+
+.raid-hero h1 {
+    margin: 4px 0 2px;
+    color: var(--jx3-text);
+    font-size: 46px;
+    line-height: 1.2;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+}
+
+.raid-hero__mode {
+    color: var(--jx3-text-secondary);
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+.raid-hero__stats {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.raid-stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 5px 16px;
+    border: 1px solid var(--jx3-border-soft);
+    border-radius: 999px;
+    background: #fff8e8;
+}
+
+.raid-stat strong {
+    color: var(--jx3-gold-bright);
+    font-size: 24px;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.raid-stat em {
+    color: var(--jx3-text-muted);
+    font-size: 16px;
+    font-style: normal;
+}
+
+.raid-hero__modes {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 12px;
+}
+
+.raid-mode {
+    padding: 2px 12px;
+    border: 1px solid var(--jx3-border-faint);
+    border-radius: 999px;
+    color: var(--jx3-text-muted);
+    background: var(--jx3-surface-soft);
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+.raid-mode--active {
+    border-color: var(--jx3-border-strong);
+    color: #fffdf7;
+    background: linear-gradient(135deg, #8a5911, var(--jx3-gold-muted));
+    font-weight: 700;
+}
+
+/* 单个首领 */
+.raid-boss {
+    margin-bottom: var(--jx3-space-5);
+    padding: 16px 18px 18px;
+    border: 1px solid var(--jx3-border-soft);
+    border-radius: var(--jx3-radius-lg);
+    background: linear-gradient(180deg, #ffffff, var(--jx3-surface-strong));
+    box-shadow: var(--jx3-shadow-sm);
+}
+
+.raid-boss:last-child {
+    margin-bottom: 0;
+}
+
+.raid-boss__header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--jx3-border-faint);
+}
+
+.raid-boss__index {
+    flex: 0 0 auto;
+    padding: 4px 12px;
+    border: 1px solid rgba(126, 83, 27, 0.5);
+    border-radius: 999px;
+    color: #fffdf7;
+    background: linear-gradient(135deg, #7e531b, var(--jx3-gold-muted));
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+.raid-boss__name {
+    flex: 1;
+    margin: 0;
+    color: var(--jx3-text);
+    font-size: 30px;
+    line-height: 1.25;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-align: left;
+}
+
+.raid-boss__count {
+    flex: 0 0 auto;
+    color: var(--jx3-gold-bright);
+    font-size: 17px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* 掉落物品：仅展示图标与名称 */
+.raid-drops {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(188px, 1fr));
+    gap: 7px 8px;
+}
+
+.raid-drop {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 5px 7px;
+    border: 1px solid rgba(39, 57, 73, 0.1);
+    border-radius: 8px;
+    background: var(--jx3-surface);
+}
+
+.raid-drop__icon {
+    display: flex;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid var(--raid-quality, #c6ced4);
+    border-radius: 7px;
+    background: var(--raid-tint, var(--jx3-surface-muted));
+}
+
+.raid-drop__icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.raid-drop__fallback {
+    color: var(--jx3-text-muted);
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.raid-drop__name {
+    min-width: 0;
+    color: var(--jx3-text-secondary);
+    font-size: 16px;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+.raid-drop--q1 {
+    --raid-quality: #aeb8c0;
+    --raid-tint: #f5f7f8;
+}
+
+.raid-drop--q2 {
+    --raid-quality: #4d9a63;
+    --raid-tint: #eef8f0;
+}
+
+.raid-drop--q3 {
+    --raid-quality: #3478bd;
+    --raid-tint: #edf5fd;
+}
+
+.raid-drop--q4 {
+    --raid-quality: #8251bf;
+    --raid-tint: #f5effd;
+}
+
+.raid-drop--q5 {
+    --raid-quality: #cf861f;
+    --raid-tint: #fff6e4;
+}
+
+.raid-empty {
+    grid-column: 1 / -1;
+    padding: 14px;
+    border: 1px dashed var(--jx3-border-faint);
+    border-radius: 8px;
+    color: var(--jx3-text-muted);
+    background: var(--jx3-surface-soft);
+    font-size: 18px;
+    text-align: center;
+}

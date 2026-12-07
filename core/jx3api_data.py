@@ -52,6 +52,190 @@ def icon_url(icon: Any) -> str:
         return value
     return f"{JX3BOX_ICON_BASE_URL}/{value}.png"
 
+
+_RAID_QUALITIES = frozenset({1, 2, 3, 4, 5})
+
+
+def _raid_int(value: Any, default: int = 0) -> int:
+    """把副本掉落接口的数字字段转换为整数，无效时回退默认值。"""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _normalize_raid_drop(item: Any) -> Dict[str, Any] | None:
+    """归一单个掉落物品，只保留模板需要的名称、图标与品质。"""
+    if not isinstance(item, dict):
+        return None
+
+    name = str(
+        item.get("name")
+        or item.get("item_name")
+        or item.get("itemName")
+        or ""
+    ).strip()
+    icon = item.get("icon")
+    if icon in (None, ""):
+        icon = item.get("icon_id") or item.get("iconId") or item.get("iconID") or ""
+    quality = _raid_int(item.get("quality"), 0)
+    if quality not in _RAID_QUALITIES:
+        quality = 0
+
+    return {
+        "name": name or "未知物品",
+        "icon": icon_url(icon),
+        "quality": quality,
+    }
+
+
+def _normalize_raid_boss(item: Any, index: int) -> Dict[str, Any]:
+    """归一单个首领及其掉落列表。"""
+    boss = item if isinstance(item, dict) else {}
+    drops_source = (
+        boss.get("drops")
+        or boss.get("awards")
+        or boss.get("items")
+        or []
+    )
+    if isinstance(drops_source, dict):
+        drops_source = [drops_source]
+    drops = [
+        drop
+        for drop in (
+            _normalize_raid_drop(entry)
+            for entry in drops_source
+            if isinstance(entry, dict)
+        )
+        if drop is not None
+    ]
+
+    raw_index = (
+        boss.get("boss_index")
+        if boss.get("boss_index") is not None
+        else boss.get("index")
+    )
+    boss_index = _raid_int(raw_index, index)
+    if boss_index <= 0:
+        boss_index = index
+
+    name = str(
+        boss.get("name")
+        or boss.get("boss_name")
+        or boss.get("bossName")
+        or ""
+    ).strip()
+    raw_count = (
+        boss.get("drop_count")
+        if boss.get("drop_count") is not None
+        else boss.get("count")
+    )
+    drop_count = max(_raid_int(raw_count, len(drops)), len(drops))
+
+    return {
+        "index": boss_index,
+        "name": name or f"第 {index} 个首领",
+        "drop_count": drop_count,
+        "drops": drops,
+    }
+
+
+def _build_raid_reward_data(
+    data: Any,
+    requested_name: str,
+    requested_boss: str,
+) -> tuple[Dict[str, Any] | None, str]:
+    """把副本掉落与模拟黑本的响应归一成模板数据。"""
+    detail = data
+    if isinstance(detail, list):
+        detail = {"bosses": detail}
+    if not isinstance(detail, dict):
+        return None, "未获取到副本掉落数据"
+
+    if not any(key in detail for key in ("bosses", "drops", "awards", "data")):
+        message = str(detail.get("msg") or detail.get("message") or "").strip()
+        if message:
+            return None, message
+
+    has_dungeon_meta = any(
+        key in detail
+        for key in ("map_id", "boss_count", "total_drops", "modes")
+    )
+
+    bosses_source = detail.get("bosses")
+    if not isinstance(bosses_source, list) or not bosses_source:
+        if isinstance(detail.get("drops") or detail.get("awards"), list):
+            bosses_source = [detail]
+        elif isinstance(detail.get("data"), list):
+            bosses_source = detail["data"]
+        else:
+            bosses_source = []
+
+    all_bosses = [
+        _normalize_raid_boss(item, index)
+        for index, item in enumerate(bosses_source, 1)
+        if isinstance(item, dict)
+    ]
+    if not all_bosses:
+        return None, "未获取到副本掉落数据"
+
+    bosses = all_bosses
+    if requested_boss and len(all_bosses) > 1:
+        matched = [
+            item
+            for item in all_bosses
+            if requested_boss in item["name"] or item["name"] in requested_boss
+        ]
+        if not matched:
+            return None, f"未找到首领：{requested_boss}"
+        bosses = matched
+
+    modes = []
+    for mode_item in detail.get("modes") or []:
+        if isinstance(mode_item, dict):
+            mode_name = str(mode_item.get("mode") or "").strip()
+        else:
+            mode_name = str(mode_item or "").strip()
+        if not mode_name:
+            continue
+        modes.append(
+            {
+                "mode": mode_name,
+                "map_id": (
+                    mode_item.get("map_id")
+                    if isinstance(mode_item, dict)
+                    else None
+                ),
+            }
+        )
+
+    dungeon_name = (
+        str(detail.get("name") or "").strip() if has_dungeon_meta else ""
+    )
+    if not dungeon_name:
+        dungeon_name = requested_name or "当季团队秘境"
+
+    display_drop_count = sum(len(item["drops"]) for item in bosses)
+    total_drops = _raid_int(
+        detail.get("total_drops"),
+        sum(len(item["drops"]) for item in all_bosses),
+    )
+
+    return {
+        "dungeon_name": dungeon_name,
+        "mode": str(detail.get("mode") or "").strip(),
+        "version": str(detail.get("version") or "").strip(),
+        "class_name": str(detail.get("class_name") or "").strip(),
+        "map_id": detail.get("map_id"),
+        "boss_count": _raid_int(detail.get("boss_count"), len(all_bosses)),
+        "total_drops": total_drops,
+        "displayed_boss_count": len(bosses),
+        "displayed_drop_count": display_drop_count,
+        "filtered_boss": requested_boss,
+        "modes": modes,
+        "bosses": bosses,
+    }, ""
+
 ROLE_RANK_NAMES = {
     "名士五十强",
     "老江湖五十强",
@@ -624,11 +808,18 @@ class JX3APIService:
             Callable[[Any, Dict[str, Any]], Any | Awaitable[Any]]
         ] = None,
         template: Optional[str] = None,
+        token_in_header: bool = False,
+        force_refresh: bool = False,
     ) -> Dict[str, Any]:
         """通用接口请求与模板处理。"""
         return_data = self._init_return_data()
 
-        data, cache_metadata = await self._cached_request(path, params)
+        data, cache_metadata = await self._cached_request(
+            path,
+            params,
+            force_refresh=force_refresh,
+            token_in_header=token_in_header,
+        )
         return_data["_cache"] = cache_metadata
         if isinstance(data, APIErrorResponse):
             return_data["msg"] = data.message or "获取接口信息失败"
@@ -3179,25 +3370,76 @@ class JX3APIService:
             template=""
         )
 
-    async def diaoluo(self, name: str, server: str, limit: int ) -> Dict[str, Any]:
-        """物品掉落记录"""
-        async def processor(data: Any, return_data: Dict[str, Any]) -> None:
-            for item in data:
-                item["time"] = format_time(item.get("time"))
+    async def raid_rewards(self, name: str = "", boss: str = "") -> Dict[str, Any]:
+        """副本掉落：按副本名称与可选首领返回完整掉落清单。"""
+        requested_name = str(name or "").strip()
+        requested_boss = " ".join(str(boss or "").split())
 
-            return_data["data"] = {
-                "items": data,
-                "name": name,
-                "limit": limit,
-                "server": server,
-                "update_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            }
+        async def processor(data: Any, return_data: Dict[str, Any]) -> None:
+            payload, message = _build_raid_reward_data(
+                data,
+                requested_name,
+                requested_boss,
+            )
+            if payload is None:
+                return_data["msg"] = message
+                return
+            return_data["data"] = payload
+
+        params: Dict[str, Any] = {}
+        if requested_name:
+            params["name"] = requested_name
+        if requested_boss:
+            params["boss"] = requested_boss
 
         return await self._request_api(
-            path="/reward/statistics",
-            params= {"server": server, "name": name, "limit": limit},
+            path="/raid/rewards",
+            params=params,
             processor=processor,
-            template="diaoluo.html"
+            template="raid_rewards.html",
+            token_in_header=True,
+        )
+
+    async def raid_simulate(self, name: str = "", boss: str = "") -> Dict[str, Any]:
+        """模拟黑本：模拟一次副本通关的首领掉落。"""
+        requested_name = str(name or "").strip()
+        requested_boss = " ".join(str(boss or "").split())
+
+        async def processor(data: Any, return_data: Dict[str, Any]) -> None:
+            payload, message = _build_raid_reward_data(
+                data,
+                requested_name,
+                requested_boss,
+            )
+            if payload is None:
+                return_data["msg"] = message
+                return
+
+            column_count = max(1, len(payload["bosses"]))
+            payload["column_count"] = column_count
+            payload["page_width"] = min(
+                1500,
+                max(720, 280 * column_count + 40),
+            )
+            payload["board_width"] = min(
+                1440,
+                max(520, 260 * column_count + 20 * (column_count - 1)),
+            )
+            return_data["data"] = payload
+
+        params: Dict[str, Any] = {}
+        if requested_name:
+            params["name"] = requested_name
+        if requested_boss:
+            params["boss"] = requested_boss
+
+        return await self._request_api(
+            path="/raid/simulate",
+            params=params,
+            processor=processor,
+            template="raid_simulate.html",
+            token_in_header=True,
+            force_refresh=True,
         )
 
     async def miaoshang(self, floor: int = 1) -> Dict[str, Any]:

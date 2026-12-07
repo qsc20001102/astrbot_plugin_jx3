@@ -1,0 +1,68 @@
+{# template-title: 副本掉落 #}
+
+<div class="container raid-rewards-page">
+    <header class="raid-hero">
+        {% if class_name or version %}
+        <div class="raid-hero__eyebrow">
+            {% if class_name %}{{ class_name }}{% endif %}
+            {% if class_name and version %} · {% endif %}
+            {% if version %}{{ version }}{% endif %}
+        </div>
+        {% endif %}
+        <h1>{{ dungeon_name }}</h1>
+        {% if mode or filtered_boss %}
+        <div class="raid-hero__mode">
+            {% if mode %}{{ mode }}{% endif %}
+            {% if mode and filtered_boss %} · {% endif %}
+            {% if filtered_boss %}仅显示 {{ filtered_boss }}{% endif %}
+        </div>
+        {% endif %}
+
+        <div class="raid-hero__stats">
+            {% if filtered_boss %}
+            <span class="raid-stat"><strong>{{ displayed_boss_count }}</strong><em>个首领</em></span>
+            <span class="raid-stat"><strong>{{ displayed_drop_count }}</strong><em>件掉落</em></span>
+            {% else %}
+            <span class="raid-stat"><strong>{{ boss_count }}</strong><em>个首领</em></span>
+            <span class="raid-stat"><strong>{{ total_drops }}</strong><em>件掉落</em></span>
+            {% endif %}
+        </div>
+
+        {% if modes and modes | length > 1 %}
+        <div class="raid-hero__modes">
+            {% for item in modes %}
+            <span class="raid-mode{% if item.mode == mode %} raid-mode--active{% endif %}">{{ item.mode }}</span>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </header>
+
+    {% for boss in bosses %}
+    <section class="raid-boss">
+        <header class="raid-boss__header">
+            <span class="raid-boss__index">第 {{ boss.index }} 个首领</span>
+            <h2 class="raid-boss__name">{{ boss.name }}</h2>
+            <span class="raid-boss__count">{{ boss.drop_count }} 件掉落</span>
+        </header>
+
+        <div class="raid-drops">
+            {% for item in boss.drops %}
+            <article class="raid-drop raid-drop--q{{ item.quality }}">
+                <span class="raid-drop__icon">
+                    {% if item.icon %}
+                    <img src="{{ item.icon }}" alt="{{ item.name }}">
+                    {% else %}
+                    <span class="raid-drop__fallback">{{ item.name[0] }}</span>
+                    {% endif %}
+                </span>
+                <span class="raid-drop__name">{{ item.name }}</span>
+            </article>
+            {% else %}
+            <div class="raid-empty">该首领暂无掉落数据</div>
+            {% endfor %}
+        </div>
+    </section>
+    {% else %}
+    <div class="raid-empty">未获取到首领掉落数据</div>
+    {% endfor %}
+</div>

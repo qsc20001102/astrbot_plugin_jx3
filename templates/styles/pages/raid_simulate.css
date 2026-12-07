@@ -1,0 +1,245 @@
+.sim-page {
+    padding-bottom: var(--jx3-space-2);
+}
+
+/* 本次模拟信息 */
+.sim-hero {
+    position: relative;
+    margin-bottom: var(--jx3-space-5);
+    padding: 20px 28px 16px;
+    overflow: hidden;
+    border: 1px solid var(--jx3-border);
+    border-radius: var(--jx3-radius-lg);
+    background:
+        radial-gradient(circle at 50% -35%, rgba(200, 151, 62, 0.24), transparent 58%),
+        linear-gradient(180deg, #fffdf8, var(--jx3-surface));
+    box-shadow: var(--jx3-shadow-md);
+    text-align: center;
+}
+
+.sim-hero::after {
+    position: absolute;
+    right: 14px;
+    bottom: 12px;
+    width: 48px;
+    height: 48px;
+    border-right: 2px solid var(--jx3-border-soft);
+    border-bottom: 2px solid var(--jx3-border-soft);
+    border-radius: 0 0 8px 0;
+    content: "";
+    pointer-events: none;
+}
+
+.sim-hero__eyebrow {
+    color: var(--jx3-gold-bright);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+}
+
+.sim-hero h1 {
+    margin: 3px 0 2px;
+    color: var(--jx3-text);
+    font-size: 42px;
+    line-height: 1.2;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+}
+
+.sim-hero__mode {
+    color: var(--jx3-text-secondary);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+.sim-hero__stats {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin-top: 10px;
+}
+
+.sim-stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 4px 14px;
+    border: 1px solid var(--jx3-border-soft);
+    border-radius: 999px;
+    background: #fff8e8;
+}
+
+.sim-stat strong {
+    color: var(--jx3-gold-bright);
+    font-size: 22px;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.sim-stat em {
+    color: var(--jx3-text-muted);
+    font-size: 15px;
+    font-style: normal;
+}
+
+.sim-hero__note {
+    margin-top: 8px;
+    color: var(--jx3-text-muted);
+    font-size: 14px;
+    letter-spacing: 0.04em;
+}
+
+/* 首领横向分列 */
+.sim-board {
+    display: grid;
+    grid-template-columns: repeat(var(--boss-columns, 1), minmax(0, 1fr));
+    align-items: stretch;
+    gap: 12px;
+    margin: 0 auto;
+}
+
+.sim-boss {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--jx3-border-soft);
+    border-radius: var(--jx3-radius-md);
+    background: var(--jx3-surface);
+    box-shadow: var(--jx3-shadow-sm);
+}
+
+.sim-boss__header {
+    padding: 10px 12px 9px;
+    border-bottom: 1px solid var(--jx3-border-soft);
+    background:
+        linear-gradient(180deg, rgba(255, 248, 232, 0.96), rgba(247, 249, 250, 0.96));
+}
+
+.sim-boss__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 5px;
+}
+
+.sim-boss__index {
+    padding: 2px 9px;
+    border: 1px solid rgba(126, 83, 27, 0.45);
+    border-radius: 999px;
+    color: #fffdf7;
+    background: linear-gradient(135deg, #7e531b, var(--jx3-gold-muted));
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+
+.sim-boss__count {
+    color: var(--jx3-gold-bright);
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.sim-boss__name {
+    margin: 0;
+    color: var(--jx3-text);
+    font-size: 23px;
+    line-height: 1.3;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-align: left;
+    word-break: break-word;
+}
+
+.sim-boss__items {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 4px 7px 7px;
+}
+
+/* 一个物品一行 */
+.sim-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 5px 4px;
+    border-bottom: 1px dashed rgba(39, 57, 73, 0.14);
+}
+
+.sim-item:last-child {
+    border-bottom: none;
+}
+
+.sim-item__icon {
+    display: flex;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid var(--raid-quality, #c6ced4);
+    border-radius: 6px;
+    background: var(--raid-tint, var(--jx3-surface-muted));
+}
+
+.sim-item__icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.sim-item__fallback {
+    color: var(--jx3-text-muted);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.sim-item__name {
+    min-width: 0;
+    color: var(--jx3-text-secondary);
+    font-size: 16px;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+.sim-item--q1 {
+    --raid-quality: #aeb8c0;
+    --raid-tint: #f5f7f8;
+}
+
+.sim-item--q2 {
+    --raid-quality: #4d9a63;
+    --raid-tint: #eef8f0;
+}
+
+.sim-item--q3 {
+    --raid-quality: #3478bd;
+    --raid-tint: #edf5fd;
+}
+
+.sim-item--q4 {
+    --raid-quality: #8251bf;
+    --raid-tint: #f5effd;
+}
+
+.sim-item--q5 {
+    --raid-quality: #cf861f;
+    --raid-tint: #fff6e4;
+}
+
+.sim-empty {
+    padding: 14px 10px;
+    color: var(--jx3-text-muted);
+    font-size: 15px;
+    text-align: center;
+}

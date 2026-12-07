@@ -72,7 +72,7 @@ FEATURE_SECTIONS: dict[str, dict[str, str]] = {
     },
     "dungeon": {
         "name": "副本秘境",
-        "description": "秘境方位、物品掉落统计与试炼秒伤计算。",
+        "description": "秘境方位、副本掉落、模拟黑本与试炼秒伤计算。",
     },
     "avoid": {
         "name": "避雷功能",
@@ -145,7 +145,7 @@ FEATURE_INFO: dict[str, dict[str, Any]] = {
     },
     "dungeon": {
         "name": "副本秘境",
-        "description": "秘境方位、物品掉落统计与试炼秒伤计算。",
+        "description": "秘境方位、副本掉落、模拟黑本与试炼秒伤计算。",
         "cost": "消耗 JX3API 次数",
         "default": True,
     },
@@ -295,6 +295,7 @@ FEATURE_COMMANDS: dict[str, frozenset[str]] = {
         {
             "解密",
             "掉落",
+            "模拟黑本",
             "秒伤",
         }
     ),
@@ -413,7 +414,7 @@ COMMAND_ORDER: dict[str, tuple[str, ...]] = {
         "发言",
     ),
     "tools": ("科举", "区服", "开服", "技改"),
-    "dungeon": ("解密", "掉落", "秒伤"),
+    "dungeon": ("解密", "掉落", "模拟黑本", "秒伤"),
     "avoid": ("避雷添加", "避雷查看", "避雷查询", "避雷修改", "避雷删除"),
     "team": (
         "开团",

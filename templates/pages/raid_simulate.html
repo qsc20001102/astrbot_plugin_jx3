@@ -1,0 +1,66 @@
+{# template-title: 模拟黑本 #}
+<style>
+.jx3-template--raid_simulate { --jx3-page-width: {{ page_width }}px; }
+</style>
+
+<div class="container sim-page">
+    <header class="sim-hero">
+        <div class="sim-hero__eyebrow">
+            模拟黑本
+            {% if class_name %} · {{ class_name }}{% endif %}
+            {% if version %} · {{ version }}{% endif %}
+        </div>
+        <h1>{{ dungeon_name }}</h1>
+        {% if mode or filtered_boss %}
+        <div class="sim-hero__mode">
+            {% if mode %}{{ mode }}{% endif %}
+            {% if mode and filtered_boss %} · {% endif %}
+            {% if filtered_boss %}仅模拟 {{ filtered_boss }}{% endif %}
+        </div>
+        {% endif %}
+
+        <div class="sim-hero__stats">
+            {% if filtered_boss %}
+            <span class="sim-stat"><strong>{{ displayed_boss_count }}</strong><em>个首领</em></span>
+            <span class="sim-stat"><strong>{{ displayed_drop_count }}</strong><em>件掉落</em></span>
+            {% else %}
+            <span class="sim-stat"><strong>{{ boss_count }}</strong><em>个首领</em></span>
+            <span class="sim-stat"><strong>{{ total_drops }}</strong><em>件掉落</em></span>
+            {% endif %}
+        </div>
+        <div class="sim-hero__note">模拟结果每次查询重新生成</div>
+    </header>
+
+    <div class="sim-board" style="--boss-columns: {{ column_count }}; max-width: {{ board_width }}px;">
+        {% for boss in bosses %}
+        <section class="sim-boss">
+            <header class="sim-boss__header">
+                <div class="sim-boss__top">
+                    <span class="sim-boss__index">第 {{ boss.index }} 个首领</span>
+                    <span class="sim-boss__count">{{ boss.drop_count }} 件</span>
+                </div>
+                <h2 class="sim-boss__name">{{ boss.name }}</h2>
+            </header>
+
+            <div class="sim-boss__items">
+                {% for item in boss.drops %}
+                <div class="sim-item sim-item--q{{ item.quality }}">
+                    <span class="sim-item__icon">
+                        {% if item.icon %}
+                        <img src="{{ item.icon }}" alt="{{ item.name }}">
+                        {% else %}
+                        <span class="sim-item__fallback">{{ item.name[0] }}</span>
+                        {% endif %}
+                    </span>
+                    <span class="sim-item__name">{{ item.name }}</span>
+                </div>
+                {% else %}
+                <div class="sim-empty">本次没有掉落</div>
+                {% endfor %}
+            </div>
+        </section>
+        {% else %}
+        <div class="sim-empty">未获取到首领掉落数据</div>
+        {% endfor %}
+    </div>
+</div>
