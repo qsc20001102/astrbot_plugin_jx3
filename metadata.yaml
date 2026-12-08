@@ -8,3 +8,4 @@ astrbot_version: ">=4.24.1"
 support_platforms:
   - aiocqhttp
   - weixin_oc
+category: utility
