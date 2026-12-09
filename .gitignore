@@ -19,6 +19,7 @@ tests/*
 !tests/test_steed.py
 !tests/test_chengbeng.py
 !tests/test_raid_rewards.py
+!tests/test_diaoluo.py
 .pytest_cache/
 .coverage
 .coverage.*

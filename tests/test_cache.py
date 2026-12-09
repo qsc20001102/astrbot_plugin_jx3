@@ -50,6 +50,26 @@ class CardCacheTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.cache.get_ttl("image", "属性"), 0)
         self.assertEqual(self.cache.get_ttl("image", "装备"), 0)
 
+    async def test_simulate_defaults_to_no_cache(self):
+        """模拟黑本结果随机，接口与图片默认都不缓存，且可由 WebUI 覆盖。"""
+        self.assertEqual(self.cache.get_ttl("api", "/raid/simulate"), 0)
+        self.assertEqual(self.cache.get_ttl("image", "模拟黑本"), 0)
+        # 副本掉落是稳定数据，仍按默认时间缓存。
+        self.assertEqual(self.cache.get_ttl("api", "/raid/rewards"), 300)
+        self.assertEqual(self.cache.get_ttl("image", "副本掉落"), 600)
+
+        # 显式配置仍然优先，管理员可以在 WebUI 上开启。
+        await self.cache.set_ttl("api", "/raid/simulate", 120)
+        await self.cache.set_ttl("image", "模拟黑本", 60)
+        self.assertEqual(self.cache.get_ttl("api", "/raid/simulate"), 120)
+        self.assertEqual(self.cache.get_ttl("image", "模拟黑本"), 60)
+
+        # 恢复默认（继承）后重新回到 0。
+        await self.cache.set_ttl("api", "/raid/simulate", inherit=True)
+        await self.cache.set_ttl("image", "模拟黑本", inherit=True)
+        self.assertEqual(self.cache.get_ttl("api", "/raid/simulate"), 0)
+        self.assertEqual(self.cache.get_ttl("image", "模拟黑本"), 0)
+
     async def test_dashboard_lists_renamed_endpoints_only(self):
         dashboard = await self.cache.dashboard()
         endpoints = {item["name"] for item in dashboard["api"]}

@@ -78,6 +78,7 @@ class CacheService:
             "/choice/answer",
             "/choice/drink",
             "/choice/food",
+            "/raid/simulate",
             "/saohua/content",
             "/saohua/context",
             "/saohua/random",
@@ -85,8 +86,9 @@ class CacheService:
             "/tieba/random",
         }
     )
-    # 属性/装备页包含实时在线状态，查看团队包含实时团队数据，默认不缓存渲染图片。
-    _NO_CACHE_IMAGE_DEFAULTS = frozenset({"属性", "装备", "查看团队"})
+    # 属性/装备页包含实时在线状态，查看团队包含实时团队数据，模拟黑本每次都要重掷随机掉落，
+    # 默认不缓存渲染图片；仍可在 WebUI 单独开启。
+    _NO_CACHE_IMAGE_DEFAULTS = frozenset({"属性", "装备", "查看团队", "模拟黑本"})
 
     def __init__(
         self,

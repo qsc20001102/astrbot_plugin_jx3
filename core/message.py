@@ -39,7 +39,7 @@ class MessageBuilder:
             "jineng", "qixue", "liaotian",
             "xiaoyao", "huajia", "baishi", "shoutu",
             "tuanduizhaomu", "tuanzhang", "tuanpai", "zhuangtai", "team_view",
-            "diaoluo", "moniheiben", "hong", "zili", "jiaoyihang", "bilei_all", "bilei_select",
+            "diaoluo", "fuben_diaoluo", "moniheiben", "hong", "zili", "jiaoyihang", "bilei_all", "bilei_select",
             "shuxing", "zhuangbei",
         }
     )
@@ -191,10 +191,9 @@ class MessageBuilder:
         cache_lock_held: bool = False,
         message_text: str = "",
         data_time: str = "",
-        disable_cache: bool = False,
     ) -> str:
         """命中时返回持久化图片，未命中时渲染一次并写入缓存。"""
-        effective_cache_name = "" if disable_cache else cache_name or (
+        effective_cache_name = cache_name or (
             self.cache.current_command() if self.cache else ""
         )
         options = self._build_render_options(render_options)
@@ -301,19 +300,15 @@ class MessageBuilder:
         render_options: dict | None = None,
         cache_name: str = "",
         cache_variant: str = "",
-        disable_cache: bool = False,
     ):
         """最终将数据渲染成图片发送"""
         try:
-            if disable_cache:
-                effective_cache_name, request_key = "", ""
-            else:
-                effective_cache_name, request_key = self._image_request_identity(
-                    event,
-                    cache_name,
-                    render_options,
-                    cache_variant,
-                )
+            effective_cache_name, request_key = self._image_request_identity(
+                event,
+                cache_name,
+                render_options,
+                cache_variant,
+            )
             data = None
             image_path = ""
 
@@ -335,7 +330,6 @@ class MessageBuilder:
                     cache_key_override=request_key,
                     cache_lock_held=cache_lock_held,
                     data_time=self._format_data_time(data),
-                    disable_cache=disable_cache,
                 )
 
             if self.cache and request_key:
@@ -1000,8 +994,12 @@ class MessageBuilder:
         """ 解密"""
         return await self.plain_msg(event, self.jx3api.jiemi)
 
-    async def  diaoluo(self, event: AstrMessageEvent, name: str = "", boss: str = ""):
-        """ 掉落 [副本名称] [BOSS名称] """
+    async def  diaoluo(self, event: AstrMessageEvent, name: str,  server: str = "", limit: str = "20",):
+        """ 掉落 物品 服务器 数量 """
+        return await self.T2I_image_msg(event, lambda: self.jx3api.diaoluo(name, server, limit))
+
+    async def  fuben_diaoluo(self, event: AstrMessageEvent, name: str = "", boss: str = ""):
+        """ 副本掉落 [副本名称] [BOSS名称] """
         return await self.T2I_image_msg(
             event,
             lambda: self.jx3api.raid_rewards(name, boss),
@@ -1009,10 +1007,10 @@ class MessageBuilder:
 
     async def  moniheiben(self, event: AstrMessageEvent, name: str = "", boss: str = ""):
         """ 模拟黑本 [副本名称] [BOSS名称] """
+        # 图片默认缓存时间为 0（见 cache._NO_CACHE_IMAGE_DEFAULTS），无需在此禁用缓存。
         return await self.T2I_image_msg(
             event,
             lambda: self.jx3api.raid_simulate(name, boss),
-            disable_cache=True,
         )
 
     async def  miaoshang(self, event: AstrMessageEvent, floor: int = 1):

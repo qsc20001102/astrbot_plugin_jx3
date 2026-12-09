@@ -232,14 +232,15 @@ class RaidSimulateTest(unittest.IsolatedAsyncioTestCase):
             2,
         )
 
-    async def test_simulate_forces_api_refresh_and_uses_header_token(self):
+    async def test_simulate_uses_header_token_without_forcing_refresh(self):
+        """缓存与否交给默认 TTL 决定，调用点不再强制刷新。"""
         self.service._cached_request = AsyncMock(return_value=(DETAIL, {}))
 
         await self.service.raid_simulate("洛阳之战", "田承嗣")
 
         request = self.service._cached_request.await_args
         self.assertEqual(request.args[0], "/raid/simulate")
-        self.assertIs(request.kwargs["force_refresh"], True)
+        self.assertIs(request.kwargs["force_refresh"], False)
         self.assertIs(request.kwargs["token_in_header"], True)
 
     async def test_simulate_template_uses_one_column_per_boss(self):

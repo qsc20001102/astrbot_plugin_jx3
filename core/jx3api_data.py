@@ -3370,6 +3370,27 @@ class JX3APIService:
             template=""
         )
 
+    async def diaoluo(self, name: str, server: str, limit: int) -> Dict[str, Any]:
+        """物品掉落记录"""
+        async def processor(data: Any, return_data: Dict[str, Any]) -> None:
+            for item in data:
+                item["time"] = format_time(item.get("time"))
+
+            return_data["data"] = {
+                "items": data,
+                "name": name,
+                "limit": limit,
+                "server": server,
+                "update_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            }
+
+        return await self._request_api(
+            path="/reward/statistics",
+            params={"server": server, "name": name, "limit": limit},
+            processor=processor,
+            template="diaoluo.html"
+        )
+
     async def raid_rewards(self, name: str = "", boss: str = "") -> Dict[str, Any]:
         """副本掉落：按副本名称与可选首领返回完整掉落清单。"""
         requested_name = str(name or "").strip()
@@ -3433,13 +3454,14 @@ class JX3APIService:
         if requested_boss:
             params["boss"] = requested_boss
 
+        # 模拟结果是随机的，默认缓存时间为 0（见 cache._NO_CACHE_API_DEFAULTS），
+        # 这里不要再传 force_refresh，否则会绕过 WebUI 上的缓存时间配置。
         return await self._request_api(
             path="/raid/simulate",
             params=params,
             processor=processor,
             template="raid_simulate.html",
             token_in_header=True,
-            force_refresh=True,
         )
 
     async def miaoshang(self, floor: int = 1) -> Dict[str, Any]:
