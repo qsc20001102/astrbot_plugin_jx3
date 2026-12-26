@@ -13,7 +13,7 @@ from __future__ import annotations
 from .features import FEATURE_SECTIONS
 
 # 接口所需令牌档位，取自 JX3API 官方文档（https://www.jx3api.com/openapi）
-# 的 ``x-level`` 字段，2026-11-30 核对。
+# 的 ``x-level`` 字段，2026-12-26 核对。
 # 0 = 免费接口；1 = LV1 接口；2 = LV2 接口。
 # LV1 令牌只能调用 0/1 级接口，LV2 令牌可调用 0/1/2 级接口。
 API_LEVELS: dict[str, int] = {
@@ -27,6 +27,7 @@ API_LEVELS: dict[str, int] = {
     "/calcd/attribute": 2,
     "/calcd/detail": 2,
     "/calcd/records": 2,
+    "/card/detail": 2,
     "/card/random": 2,
     "/card/record": 2,
     "/card/records": 2,
@@ -179,6 +180,7 @@ API_CATALOG: dict[str, tuple[str, str]] = {
     "/calcd/detail": ("装备详情", "role"),
     "/calcd/records": ("装备历史", "role"),
     # 角色名片
+    "/card/detail": ("名片详情", "role"),
     "/card/random": ("随机名片", "role"),
     "/card/record": ("名片记录", "role"),
     "/card/records": ("名片历史", "role"),

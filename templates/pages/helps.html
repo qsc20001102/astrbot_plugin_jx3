@@ -3,7 +3,7 @@
     <header class="top-info help-header">
         <div>
             <div class="top-name">剑网三综合查询插件</div>
-            <div class="top-summary">12 个功能分区 · 119 个触发词</div>
+            <div class="top-summary">12 个功能分区 · 122 个触发词</div>
         </div>
         <div class="help-rules">
             <span>会话绑定区服后可省略指令中的区服参数；在区服位置填写“全区”或“全服”可显式查询全区数据</span>
@@ -196,7 +196,7 @@
         </section>
 
         <section class="command-section">
-            <header class="command-section__header"><span class="section-index">06</span><h2>角色查询</h2><span class="section-count">18 个触发词</span></header>
+            <header class="command-section__header"><span class="section-index">06</span><h2>角色查询</h2><span class="section-count">21 个触发词</span></header>
             <div class="command-list">
                 <div class="command-row"><div class="feature-name">奇遇汇总</div><div class="commands"><code class="command">汇总 服务器 [天数]</code></div></div>
 
@@ -253,17 +253,22 @@
 
 
 
-                <div class="command-row"><div class="feature-name">名片缓存</div><div class="commands"><code class="command">名片 服务器 角色</code></div></div>
+                <div class="command-row" data-description="优先获取最新名片及点赞数，失败时回退至名片记录缓存"><div class="feature-name">名片详情</div><div class="commands"><code class="command">名片 服务器 角色</code></div></div>
 
 
 
 
-                <div class="command-row"><div class="feature-name">随机名片</div><div class="commands"><code class="command">随机秀 服务器 [门派] [体型]</code></div></div>
+                <div class="command-row"><div class="feature-name">随机名片</div><div class="commands"><code class="command">随机名片 服务器 [门派] [体型]</code><code class="command">随机秀 服务器 [门派] [体型]</code></div></div>
 
 
 
 
-                <div class="command-row"><div class="feature-name">名片历史</div><div class="commands"><code class="command">全名片 服务器 角色</code></div></div>
+                <div class="command-row"><div class="feature-name">全部名片</div><div class="commands"><code class="command">全部名片 服务器 角色</code><code class="command">全名片 服务器 角色</code></div></div>
+
+
+
+
+                <div class="command-row" data-description="查询已缓存的角色名片"><div class="feature-name">名片记录</div><div class="commands"><code class="command">名片记录 服务器 角色</code></div></div>
 
 
 

@@ -34,6 +34,7 @@ class CardCacheTest(unittest.IsolatedAsyncioTestCase):
     async def test_dashboard_lists_current_card_endpoints(self):
         dashboard = await self.cache.dashboard()
         endpoints = {item["name"] for item in dashboard["api"]}
+        self.assertIn("/card/detail", endpoints)
         self.assertIn("/card/record", endpoints)
         self.assertIn("/card/records", endpoints)
         self.assertIn("/card/random", endpoints)
@@ -44,7 +45,9 @@ class CardCacheTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.cache.get_ttl("api", "/share/stay"), 300)
         self.assertEqual(self.cache.get_ttl("api", "/trial/bosses"), 300)
         self.assertNotIn("/card/cached", endpoints)
+        self.assertEqual(self.cache.get_ttl("api", "/card/detail"), 0)
         self.assertEqual(self.cache.get_ttl("api", "/card/random"), 0)
+        self.assertEqual(self.cache.get_ttl("api", "/card/record"), 300)
         self.assertEqual(self.cache.get_ttl("api", "/role/online/status"), 300)
         self.assertEqual(self.cache.get_ttl("api", "/server/search"), 300)
         self.assertEqual(self.cache.get_ttl("image", "属性"), 0)

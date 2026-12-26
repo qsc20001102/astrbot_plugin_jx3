@@ -34,7 +34,7 @@ PLUGIN_NAME = "astrbot_plugin_jx3"
     "astrbot_plugin_jx3",
     "fxdyz",
     "聚合剑网三游戏数据，提供查询、团队管理、图片渲染、本地避雷和实时事件推送。",
-    "3.7.4",
+    "3.7.5",
     "https://github.com/qsc20001102/astrbot_plugin_jx3",
 )
 class Jx3ApiPlugin(Star):
@@ -324,8 +324,11 @@ class Jx3ApiPlugin(Star):
             "沙盘": self.jx3cmd.shapan,
             "诛恶": self.jx3cmd.zhueevent,
             "名片": self.jx3cmd.jueshemingpian,
-            "全名片": self.jx3cmd.shuoyoumingpian,
+            "随机名片": self.jx3cmd.shuijimingpian,
             "随机秀": self.jx3cmd.shuijimingpian,
+            "全部名片": self.jx3cmd.shuoyoumingpian,
+            "全名片": self.jx3cmd.shuoyoumingpian,
+            "名片记录": self.jx3cmd.mingpianjilu,
             "奇遇": self.jx3cmd.juesheqiyu,
             "查询": self.jx3cmd.juesheqiyu,
             "汇总": self.jx3cmd.qiyuhuizong,

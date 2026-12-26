@@ -400,17 +400,37 @@ class MessageBuilder:
             await event.send(event.plain_result("猪脑过载，请稍后再试"))
 
 
+    @staticmethod
+    def _supports_merged_forward(event: AstrMessageEvent) -> bool:
+        """判断当前平台是否支持 Nodes 合并转发消息。"""
+        get_platform_name = getattr(event, "get_platform_name", None)
+        if not callable(get_platform_name):
+            # 兼容测试替身与自定义事件；真实 AstrBot 事件均提供平台名称。
+            return True
+        try:
+            return str(get_platform_name()).strip().lower() == "aiocqhttp"
+        except Exception:
+            return True
+
     async def plain_chain(self, event: AstrMessageEvent, action):
-        """富媒体消息"""
-        data= await action()
+        """富媒体消息。
+
+        名片历史在多张名片时返回合并转发组件；平台不支持时改用展平后的
+        普通图文消息链，避免消息被平台静默丢弃。
+        """
+        data = await action()
         try:
             if data["code"] == 200:
-                await event.send(event.chain_result(data["data"]))
+                chain = data["data"]
+                fallback = data.get("_card_fallback")
+                if fallback and not self._supports_merged_forward(event):
+                    chain = fallback
+                await event.send(event.chain_result(chain))
             else:
-                await event.send(event.plain_result(data["msg"])) 
+                await event.send(event.plain_result(data["msg"]))
         except Exception as e:
             logger.error(f"功能函数执行错误: {e}")
-            await event.send(event.plain_result("猪脑过载，请稍后再试")) 
+            await event.send(event.plain_result("猪脑过载，请稍后再试"))
 
 
     async def plain_image_msg(
@@ -807,15 +827,19 @@ class MessageBuilder:
         )
 
     async def  jueshemingpian(self, event: AstrMessageEvent, server: str , name: str , ):
-        """ 名片 服务器 角色 """
-        return await self.plain_chain(event, lambda: self.jx3api.jueshemingpian(server, name)) 
+        """ 名片 服务器 角色（最新名片，失败时回退至名片记录） """
+        return await self.plain_chain(event, lambda: self.jx3api.jueshemingpian(server, name))
+
+    async def  mingpianjilu(self, event: AstrMessageEvent, server: str, name: str):
+        """ 名片记录 服务器 角色 """
+        return await self.plain_chain(event, lambda: self.jx3api.mingpianjilu(server, name))
 
     async def  shuoyoumingpian(self, event: AstrMessageEvent, server: str, name: str, ):
-        """ 全名片 服务器 角色 """
-        return await self.plain_chain(event, lambda: self.jx3api.shuoyoumingpian(server,name)) 
+        """ 全部名片 / 全名片 服务器 角色 """
+        return await self.plain_chain(event, lambda: self.jx3api.shuoyoumingpian(server,name))
 
-    async def  shuijimingpian(self, event: AstrMessageEvent,server: str, force: str = "", body: str = "", ):
-        """ 随机秀 服务器 门派 体型 """
+    async def  shuijimingpian(self, event: AstrMessageEvent, server: str = "", force: str = "", body: str = "", ):
+        """ 随机名片 / 随机秀 服务器 门派 体型 """
         return await self.plain_chain(event, lambda: self.jx3api.shuijimingpian(server,force,body))
 
     async def  qiyuhuizong(self, event: AstrMessageEvent,server: str, num: str = "7" ):

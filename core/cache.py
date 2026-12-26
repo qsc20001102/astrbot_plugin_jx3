@@ -74,6 +74,7 @@ class CacheService:
     )
     _NO_CACHE_API_DEFAULTS = frozenset(
         {
+            "/card/detail",
             "/card/random",
             "/choice/answer",
             "/choice/drink",

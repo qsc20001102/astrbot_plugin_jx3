@@ -2719,25 +2719,104 @@ class JX3APIService:
             template="qixue.html"
         )
 
+    def _card_components(
+        self,
+        data: Any,
+        server: str,
+        name: str,
+        *,
+        caption: str = "",
+        include_like: bool = True,
+    ) -> Optional[List[Any]]:
+        """把名片响应整理为文本与远程图片组成的消息链。"""
+        if isinstance(data, list):
+            data = next(
+                (item for item in data if isinstance(item, dict)),
+                None,
+            )
+        if not isinstance(data, dict):
+            return None
+
+        url = data.get("showAvatar")
+        if isinstance(url, str):
+            url = url.strip()
+        if not isinstance(url, str) or not url.startswith(("http://", "https://")):
+            return None
+
+        server_name = data.get("serverName") or server
+        role_name = data.get("roleName") or name
+        components: List[Any] = [
+            Comp.Plain(caption or f"{server_name}-{role_name}"),
+            Comp.Image.fromURL(url),
+        ]
+        if include_like:
+            like_count = data.get("showLike")
+            if like_count in (None, ""):
+                like_count = 0
+            components.append(Comp.Plain(f"点赞：{like_count}"))
+        return components
+
+    def _card_success_result(
+        self,
+        chain: List[Any],
+        cache_metadata: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        return_data = self._init_return_data()
+        return_data["code"] = 200
+        return_data["msg"] = "获取名片成功"
+        return_data["data"] = chain
+        if cache_metadata:
+            return_data["_cache"] = cache_metadata
+        return return_data
+
+    def _card_error_result(self, message: str) -> Dict[str, Any]:
+        return_data = self._init_return_data()
+        return_data["msg"] = message
+        return return_data
+
+    @staticmethod
+    def _card_failure_message(*responses: Any) -> str:
+        for response in responses:
+            if isinstance(response, APIErrorResponse) and response.message:
+                return response.message
+        return "未获取到名片图片"
+
+    async def _cached_card_request(
+        self,
+        path: str,
+        params: Dict[str, Any],
+    ) -> tuple[Any, Optional[Dict[str, Any]]]:
+        """请求名片接口；任何异常都按失败处理，以便调用方回退。"""
+        try:
+            return await self._cached_request(path, params)
+        except Exception as exc:
+            logger.warning(f"请求名片接口失败 endpoint={path}: {type(exc).__name__}")
+            return None, None
+
     async def jueshemingpian(self, server: str, name: str) -> Dict[str, Any]:
-        """名片缓存"""
+        """名片详情：优先获取最新名片，失败时回退至已缓存的名片记录。"""
+        params = {"server": server, "name": name}
+        detail, detail_cache = await self._cached_card_request("/card/detail", params)
+        chain = self._card_components(detail, server, name)
+        if chain is not None:
+            return self._card_success_result(chain, detail_cache)
+
+        logger.info("名片详情获取失败，回退到名片记录")
+        record, record_cache = await self._cached_card_request("/card/record", params)
+        chain = self._card_components(record, server, name)
+        if chain is not None:
+            return self._card_success_result(chain, record_cache)
+
+        return self._card_error_result(self._card_failure_message(record, detail))
+
+    async def mingpianjilu(self, server: str, name: str) -> Dict[str, Any]:
+        """名片记录：查询已缓存的角色名片。"""
         async def processor(data: Any, return_data: Dict[str, Any]) -> None:
-            url = data.get("showAvatar")
-            if not url:
+            chain = self._card_components(data, server, name)
+            if chain is None:
                 return_data["msg"] = "未获取到名片图片"
-                return return_data
-
-            server_name = data.get("serverName", server)
-            role_name = data.get("roleName", name)
-            show_like = data.get("showLike", 0)
-            msg0 = f"{server_name}-{role_name}"
-            msg1 = f"点赞：{show_like}"
-
-            return_data["data"] = [
-                Comp.Plain(msg0),
-                Comp.Image.fromURL(url),
-                Comp.Plain(msg1)
-            ]
+                return
+            return_data["data"] = chain
 
         return await self._request_api(
             path="/card/record",
@@ -2746,53 +2825,79 @@ class JX3APIService:
             template=""
         )
 
-    async def shuijimingpian(self, server:str, force: str, body:str,) -> Dict[str, Any]:
-        """随机名片"""
+    async def shuijimingpian(
+        self,
+        server: str = "",
+        force: str = "",
+        body: str = "",
+    ) -> Dict[str, Any]:
+        """随机名片；``force`` 为门派筛选，``body`` 为体型筛选。"""
         async def processor(data: Any, return_data: Dict[str, Any]) -> None:
-            url = data.get("showAvatar")
-            if not url:
+            chain = self._card_components(
+                data,
+                server,
+                "",
+                include_like=False,
+            )
+            if chain is None:
                 return_data["msg"] = "未获取到名片图片"
-                return return_data
-
-            server_name = data.get("serverName")
-            role_name = data.get("roleName")
-            msg = f"{server_name}-{role_name}"
-
-            return_data["data"] = [
-                Comp.Plain(msg),
-                Comp.Image.fromURL(url),
-            ]
+                return
+            return_data["data"] = chain
 
         return await self._request_api(
             path="/card/random",
-            params={"server": server, "body": body, "force":force},
+            params={"server": server, "body": body, "force": force},
             processor=processor,
             template=""
         )
 
     async def shuoyoumingpian(self, server: str, name: str) -> Dict[str, Any]:
-        """名片历史"""
+        """名片历史：多张名片时以合并转发发送，单张时保持普通图文。"""
         async def processor(data: Any, return_data: Dict[str, Any]) -> None:
-            chain = []
-            for m in data:
+            records = data if isinstance(data, list) else []
+            entries: List[tuple[str, List[Any], Dict[str, Any]]] = []
+            for m in records:
+                if not isinstance(m, dict):
+                    continue
                 status = "当前展示" if m.get("showActive") else "未展示"
-                msg = f"第{m.get('showIndex')}张 {status}"
-                url = m.get("showAvatar")
-
-                if not url:
+                caption = f"第{m.get('showIndex')}张 {status}"
+                components = self._card_components(
+                    m,
+                    server,
+                    name,
+                    caption=caption,
+                    include_like=False,
+                )
+                if components is None:
                     logger.warning(f"第{m.get('showIndex')}张名片缺少图片URL，已跳过")
                     continue
+                entries.append((caption, components, m))
 
-                chain.extend([
-                    Comp.Plain(msg),
-                    Comp.Image.fromURL(url),
-                ])
-
-            if not chain:
+            if not entries:
                 return_data["msg"] = "未获取到有效的名片数据"
-                return return_data
+                return
 
-            return_data["data"] = chain
+            flat_chain: List[Any] = []
+            for _caption, components, _record in entries:
+                flat_chain.extend(components)
+            return_data["_card_fallback"] = flat_chain
+
+            if len(entries) == 1:
+                return_data["data"] = entries[0][1]
+                return
+
+            nodes = []
+            for _caption, components, record in entries:
+                server_name = record.get("serverName") or server
+                role_name = record.get("roleName") or name
+                nodes.append(
+                    Comp.Node(
+                        content=components,
+                        name=f"{server_name}-{role_name}",
+                        uin="0",
+                    )
+                )
+            return_data["data"] = [Comp.Nodes(nodes=nodes)]
 
         return await self._request_api(
             path="/card/records",
